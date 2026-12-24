@@ -159,8 +159,11 @@ namespace Toolbox.Pdf
         /// <summary>Un PDF est ouvert ici.</summary>
         public bool HasFile { get { return _documents.Count > 0; } }
 
-        /// <summary>Des pages retirées, déplacées ou ajoutées, et pas encore enregistrées (22/11 : on prévient avant de quitter).</summary>
-        public bool HasUnsavedWork { get { return _plan.Pages.Count > 0 && (_changed || !_plan.Untouched(_originalCount)); } }
+        /// <summary>Des pages retirées, déplacées ou ajoutées, et pas encore enregistrées (22/11 : on prévient avant de quitter).
+        /// 24/12 (les essais de bout en bout) : une fois le PDF recomposé ÉCRIT, il n'y a plus rien à perdre
+        /// tant qu'on ne touche plus à rien — avant, l'outil prévenait encore après « Enregistrer sous… »,
+        /// parce que le plan n'était plus celui du fichier ouvert.</summary>
+        public bool HasUnsavedWork { get { return _plan.Pages.Count > 0 && (_changed || (!_plan.Untouched(_originalCount) && OrderForProbe() != _savedOrder)); } }
 
         /// <summary>L'ordre des pages tel qu'il a été écrit la dernière fois (null : jamais).</summary>
         private string _savedOrder;
@@ -178,6 +181,7 @@ namespace Toolbox.Pdf
             _waiting.Clear();
             _queue.Clear();
             _changed = false;
+            _savedOrder = null;
             _originalCount = 0;
             _anchor = -1;
             Rebuild();
@@ -275,6 +279,7 @@ namespace Toolbox.Pdf
                 var bytes = await Task.Run(delegate { return Pdfium.Assemble(_plan, _documents); });
                 await Task.Run(delegate { File.WriteAllBytes(path, bytes); });
                 _changed = false;
+                _savedOrder = OrderForProbe();
                 UpdateStatus("Écrit : " + path + " (" + (_plan.Pages.Count == 1 ? "1 page" : _plan.Pages.Count + " pages") + ").");
                 return true;
             }
