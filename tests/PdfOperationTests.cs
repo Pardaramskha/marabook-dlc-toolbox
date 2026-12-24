@@ -21,6 +21,7 @@ namespace Toolbox.Pdf.Tests
             t.Suite("T2 — PDFaah : listes de pages, compacteur de PDF, verrou par mot de passe (ex-C91 de Marabook, côté PDF)");
             Pages(t);
             Compact(t);
+            Unused(t);
             Lock(t);
         }
 
@@ -138,6 +139,68 @@ namespace Toolbox.Pdf.Tests
             var twice = PdfCompact.Shrink(shrunk, out again);
             t.Check(twice != null && again.Orphans == 0 && again.Duplicates == 0 && again.Deflated == 0 && Math.Abs(twice.Length - shrunk.Length) < 16, "le repasser n'y trouve plus rien à faire");
             t.Check(PdfCompact.Shrink(new byte[] { 1, 2, 3 }, out report) == null && report.Problem != null && PdfCompact.Shrink(Encoding.ASCII.GetBytes("%PDF-1.4\nrien du tout, pas de catalogue\n%%EOF\n"), out report) == null && report.Problem.Contains("catalogue"), "ce qui n'est pas un PDF, ou n'a pas de catalogue, est refusé avec la raison");
+        }
+
+        // ------------------------------------------------------------ les images qu'une page ne dessine plus
+
+        /// <summary>Deux pages : la première hérite ses ressources du nœud parent (comme les PDF de
+        /// LibreOffice), la seconde a les siennes. Chacune garde, à côté de l'image qu'elle dessine,
+        /// une image qu'elle ne dessine plus — ce que PDFium laisse derrière lui en réduisant une image.</summary>
+        private static byte[] Leftovers(string firstContent, string formDict)
+        {
+            var latin = Encoding.GetEncoding(28591);
+            var objects = new List<byte[]>();
+            objects.Add(latin.GetBytes("<< /Type /Catalog /Pages 2 0 R >>"));
+            objects.Add(latin.GetBytes("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /Resources 5 0 R /MediaBox [0 0 200 200] >>"));
+            objects.Add(latin.GetBytes("<< /Type /Page /Parent 2 0 R /Contents 6 0 R >>"));
+            objects.Add(latin.GetBytes("<< /Type /Page /Parent 2 0 R /Contents 7 0 R /Resources << /XObject << /A 8 0 R /B 9 0 R >> >> >>"));
+            objects.Add(latin.GetBytes("<< /XObject << /Im1 8 0 R /Old 9 0 R" + (formDict == null ? "" : " /Fm 10 0 R") + " >> >>"));
+            objects.Add(Stream("/Filter /ASCIIHexDecode", latin.GetBytes(Hex(firstContent) + ">")));
+            objects.Add(Stream("", latin.GetBytes("q 100 0 0 100 0 0 cm /A Do Q")));
+            var kept = new byte[6000];
+            var old = new byte[30000];
+            for (var i = 0; i < kept.Length; i++) kept[i] = (byte)(i * 7 % 251);
+            for (var i = 0; i < old.Length; i++) old[i] = (byte)(i * 13 % 241);
+            const string image = "/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /DCTDecode";
+            objects.Add(Stream(image, kept));
+            objects.Add(Stream(image, old));
+            if (formDict != null) objects.Add(Stream(formDict, latin.GetBytes("/Old Do")));
+            return Pdf(objects, null);
+        }
+
+        private static string Hex(string text)
+        {
+            var builder = new StringBuilder();
+            foreach (var c in text) builder.Append(((int)c).ToString("X2"));
+            return builder.ToString();
+        }
+
+        private static void Unused(Harness t)
+        {
+            // 24/12 — trouvé par l'essai de « Compresser » sur un vrai PDF de LibreOffice : l'image
+            // d'origine restait dans les ressources, et le fichier « allégé » pesait plus que l'original.
+            var sample = Leftovers("q 100 0 0 100 0 0 cm /Im1 Do Q", null);
+            PdfCompactReport report;
+            var shrunk = PdfCompact.Shrink(sample, out report);
+            t.Check(shrunk != null && report.Unused == 2 && report.Orphans == 1, "l'image que plus aucune page ne dessine sort des ressources (héritées comme propres) et tombe avec les objets inutiles (" + report.Unused + " entrées, " + report.Orphans + " objet)");
+            t.Check(shrunk != null && shrunk.Length < sample.Length - 29000, "le fichier perd le poids de cette image (" + sample.Length + " → " + (shrunk == null ? 0 : shrunk.Length) + " octets)");
+            var text = shrunk == null ? "" : Encoding.GetEncoding(28591).GetString(shrunk);
+            t.Check(text.Contains("/Im1") && text.Contains("/A ") && !text.Contains("/Old") && !text.Contains("/B "), "les images dessinées gardent leur nom ; les deux autres n'y sont plus");
+            var read = shrunk == null ? null : PdfLite.Read(shrunk);
+            t.Check(read != null && read.Objects.Count == 8, "il se relit : catalogue, arbre, deux pages, ressources, deux contenus, une image");
+
+            // La prudence : un nom encore écrit dans le contenu reste, même si la page est lue en hexadécimal.
+            shrunk = PdfCompact.Shrink(Leftovers("/Im1 Do /Old Do", null), out report);
+            t.Check(shrunk != null && report.Unused == 1 && report.Orphans == 0, "une image encore dessinée par une page qui en hérite reste : seule celle de l'autre page sort");
+            // Un formulaire sans ressources propres compte sur celles de la page : on ne touche à rien de ce côté.
+            shrunk = PdfCompact.Shrink(Leftovers("/Fm Do", "/Type /XObject /Subtype /Form /BBox [0 0 10 10]"), out report);
+            var kept = shrunk == null ? "" : Encoding.GetEncoding(28591).GetString(shrunk);
+            t.Check(shrunk != null && report.Unused == 1 && kept.Contains("/Old") && kept.Contains("/Im1"), "un formulaire qui emprunte les ressources de sa page : elles restent entières");
+            // Un contenu qui ne se décode pas : rien ne sort.
+            var odd = Leftovers("/Im1 Do", null);
+            var oddText = Encoding.GetEncoding(28591).GetString(odd).Replace("/Filter /ASCIIHexDecode", "/Filter /JBIG2Decode   ");
+            shrunk = PdfCompact.Shrink(Encoding.GetEncoding(28591).GetBytes(oddText), out report);
+            t.Check(shrunk != null && report.Unused == 1, "un contenu qu'on ne sait pas lire : les ressources dont il dépend ne bougent pas");
         }
 
         // ------------------------------------------------------------ le verrou

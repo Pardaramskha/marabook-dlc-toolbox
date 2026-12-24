@@ -21,6 +21,8 @@ namespace Toolbox.Pdf
         public int Duplicates;
         /// <summary>Flux qui n'étaient pas compressés et le sont.</summary>
         public int Deflated;
+        /// <summary>Images et formulaires qu'une page gardait dans ses ressources sans plus les dessiner (24/12).</summary>
+        public int Unused;
         public string Problem;
 
         public long Saved { get { return Math.Max(0, Before - After); } }
@@ -52,6 +54,9 @@ namespace Toolbox.Pdf
             if (read.HasObjectStreams && !read.ObjectStreamsRead) { report.Problem = "La structure de ce PDF ne se lit pas entièrement : il n'a pas été réécrit."; return null; }
             object root;
             if (!read.Trailer.TryGetValue("Root", out root) || !(root is PdfRef) || !read.Objects.ContainsKey(((PdfRef)root).Number)) { report.Problem = "Ce PDF n'a pas de catalogue lisible : il n'a pas été réécrit."; return null; }
+
+            // 0. Les ressources qu'une page ne dessine plus (24/12) : elles tombent, donc ce qu'elles citaient aussi.
+            report.Unused = DropUnusedXObjects(read);
 
             // 1. Ce qui est atteint depuis le catalogue et la fiche d'informations.
             var reached = new HashSet<int>();
@@ -181,6 +186,214 @@ namespace Toolbox.Pdf
             var bytes = output.ToArray();
             report.After = bytes.LongLength;
             return bytes;
+        }
+
+        // ================================================================ les ressources que plus rien ne dessine
+
+        /// <summary>RETIRE DES RESSOURCES D'UNE PAGE LES IMAGES QU'ELLE NE DESSINE PLUS
+        /// (24/12/2026, trouvé par l'essai de « Compresser » sur un vrai PDF de
+        /// LibreOffice). Quand PDFium remplace une image par une version réduite,
+        /// il pose la nouvelle sous un nouveau nom et laisse l'ancienne dans le
+        /// dictionnaire /XObject de la page : plus rien ne la dessine, mais elle
+        /// reste citée, donc « atteinte », donc écrite — et le fichier « allégé »
+        /// pesait plus lourd que l'original.
+        /// PRUDENT À DESSEIN : un nom reste dès qu'il apparaît quelque part dans le
+        /// contenu de la page (même dans une chaîne) ; on ne touche à rien si un
+        /// contenu ne se décode pas, si les ressources sont citées par autre chose
+        /// que l'arbre des pages, ou si un formulaire, une police de type 3, un
+        /// motif ou une annotation pourrait compter sur les ressources de la page.
+        /// Les ressources héritées (posées sur un nœud de l'arbre, comme le fait
+        /// LibreOffice) sont suivies : chaque page compte pour celles dont elle hérite.
+        /// Rend le nombre d'entrées retirées.</summary>
+        internal static int DropUnusedXObjects(PdfLite read)
+        {
+            // Les pages et les nœuds de l'arbre des pages : eux seuls ont le droit de citer des ressources.
+            var tree = new HashSet<Dictionary<string, object>>();
+            var pages = new List<Dictionary<string, object>>();
+            foreach (var pair in read.Objects)
+            {
+                var dict = pair.Value as Dictionary<string, object>;
+                var type = dict == null ? null : read.Name(dict, "Type");
+                if (type != "Page" && type != "Pages") continue;
+                tree.Add(dict);
+                if (type == "Page") pages.Add(dict);
+            }
+            // Les dictionnaires de ressources posés sur l'arbre, et leurs dictionnaires d'images. Celui
+            // d'un nœud dont plus aucune page n'hérite n'est dessiné par personne : tout y est de trop.
+            var holders = new HashSet<Dictionary<string, object>>();
+            var used = new Dictionary<Dictionary<string, object>, HashSet<string>>();
+            foreach (var node in tree)
+            {
+                var resources = read.Get(node, "Resources") as Dictionary<string, object>;
+                if (resources == null) continue;
+                holders.Add(resources);
+                var xobjects = read.Get(resources, "XObject") as Dictionary<string, object>;
+                if (xobjects != null && xobjects.Count > 0 && !used.ContainsKey(xobjects)) used[xobjects] = new HashSet<string>(StringComparer.Ordinal);
+            }
+            if (used.Count == 0) return 0;
+
+            // Chaque page marque, dans les ressources dont elle se sert (les siennes, sinon celles
+            // du premier parent qui en a), les noms que son contenu écrit.
+            var untouchable = new HashSet<Dictionary<string, object>>();
+            foreach (var page in pages)
+            {
+                Dictionary<string, object> resources = null;
+                var node = page;
+                for (var depth = 0; depth < 64 && node != null && resources == null; depth++)
+                {
+                    resources = read.Get(node, "Resources") as Dictionary<string, object>;
+                    if (resources == null) node = read.Get(node, "Parent") as Dictionary<string, object>;
+                }
+                var xobjects = resources == null ? null : read.Get(resources, "XObject") as Dictionary<string, object>;
+                if (xobjects == null || !used.ContainsKey(xobjects)) continue;
+                var names = ContentNames(read, page);
+                if (names == null || !KeepsToItself(read, page, resources, xobjects)) { untouchable.Add(xobjects); continue; }
+                used[xobjects].UnionWith(names);
+            }
+
+            // Un de ces dictionnaires cité par autre chose que l'arbre des pages (un formulaire qui
+            // partage les ressources de sa page, par exemple) : on n'y touche pas.
+            var numbers = new Dictionary<int, Dictionary<string, object>>();
+            foreach (var pair in read.Objects)
+            {
+                var dict = pair.Value as Dictionary<string, object>;
+                if (dict != null && (holders.Contains(dict) || used.ContainsKey(dict))) numbers[pair.Key] = dict;
+            }
+            foreach (var pair in read.Objects)
+            {
+                var owner = pair.Value is PdfStream ? ((PdfStream)pair.Value).Dict : pair.Value;
+                var ownerDict = owner as Dictionary<string, object>;
+                if (ownerDict != null && tree.Contains(ownerDict)) continue;
+                foreach (var cited in References(owner))
+                {
+                    Dictionary<string, object> target;
+                    if (!numbers.TryGetValue(cited, out target)) continue;
+                    // Les ressources d'une page citent leur dictionnaire d'images : c'est le chemin attendu.
+                    if (used.ContainsKey(target) && ownerDict != null && holders.Contains(ownerDict)) continue;
+                    if (used.ContainsKey(target)) untouchable.Add(target);
+                    var held = read.Get(target, "XObject") as Dictionary<string, object>;
+                    if (held != null) untouchable.Add(held);
+                }
+            }
+
+            var dropped = 0;
+            foreach (var entry in used)
+            {
+                if (untouchable.Contains(entry.Key)) continue;
+                foreach (var name in new List<string>(entry.Key.Keys))
+                    if (!entry.Value.Contains(name)) { entry.Key.Remove(name); dropped++; }
+            }
+            return dropped;
+        }
+
+        /// <summary>Les numéros d'objets cités dans cette valeur (sans suivre les références).</summary>
+        private static IEnumerable<int> References(object value)
+        {
+            var stack = new Stack<object>();
+            stack.Push(value);
+            while (stack.Count > 0)
+            {
+                var item = stack.Pop();
+                var reference = item as PdfRef;
+                if (reference != null) { yield return reference.Number; continue; }
+                var stream = item as PdfStream;
+                if (stream != null) { stack.Push(stream.Dict); continue; }
+                var dict = item as Dictionary<string, object>;
+                if (dict != null) { foreach (var pair in dict) if (pair.Value != null) stack.Push(pair.Value); continue; }
+                var list = item as List<object>;
+                if (list != null) foreach (var each in list) if (each != null) stack.Push(each);
+            }
+        }
+
+        /// <summary>Tous les noms (/Nom) écrits dans le contenu de la page ; null si un contenu ne se décode pas.</summary>
+        private static HashSet<string> ContentNames(PdfLite read, Dictionary<string, object> page)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            var contents = read.Get(page, "Contents");
+            if (contents == null) return names; // une page sans contenu ne dessine rien
+            var streams = new List<object>();
+            var many = contents as List<object>;
+            if (many != null) foreach (var item in many) streams.Add(read.Resolve(item));
+            else streams.Add(contents);
+            foreach (var item in streams)
+            {
+                var stream = item as PdfStream;
+                if (stream == null) return null;
+                var bytes = read.Decode(stream);
+                if (bytes == null) return null;
+                for (var i = 0; i < bytes.Length; i++)
+                {
+                    if (bytes[i] != (byte)'/') continue;
+                    var name = new StringBuilder();
+                    var k = i + 1;
+                    for (; k < bytes.Length; k++)
+                    {
+                        var c = (char)bytes[k];
+                        if (c <= ' ' || c == '/' || c == '(' || c == ')' || c == '<' || c == '>' || c == '[' || c == ']' || c == '{' || c == '}' || c == '%') break;
+                        if (c == '#' && k + 2 < bytes.Length && Uri.IsHexDigit((char)bytes[k + 1]) && Uri.IsHexDigit((char)bytes[k + 2]))
+                        {
+                            name.Append((char)Convert.ToInt32(((char)bytes[k + 1]).ToString() + (char)bytes[k + 2], 16));
+                            k += 2;
+                        }
+                        else name.Append(c);
+                    }
+                    if (name.Length > 0) names.Add(name.ToString());
+                    i = k - 1;
+                }
+            }
+            return names;
+        }
+
+        /// <summary>Vrai si rien, sur cette page, ne peut compter sur ses ressources sans le dire :
+        /// un formulaire, une police de type 3 ou une apparence d'annotation SANS ressources propres
+        /// hérite de celles de la page (une tolérance des vieux PDF).</summary>
+        private static bool KeepsToItself(PdfLite read, Dictionary<string, object> page, Dictionary<string, object> resources, Dictionary<string, object> xobjects)
+        {
+            foreach (var pair in xobjects)
+            {
+                var stream = read.Resolve(pair.Value) as PdfStream;
+                if (stream == null) return false; // une ressource qu'on ne lit pas : prudence
+                if (read.Name(stream.Dict, "Subtype") == "Form" && read.Get(stream.Dict, "Resources") == null) return false;
+            }
+            var fonts = read.Get(resources, "Font") as Dictionary<string, object>;
+            if (fonts != null)
+                foreach (var pair in fonts)
+                {
+                    var font = read.Dict(pair.Value);
+                    if (font != null && read.Name(font, "Subtype") == "Type3" && read.Get(font, "Resources") == null) return false;
+                }
+            if (read.Get(resources, "Pattern") != null)
+            {
+                var patterns = read.Get(resources, "Pattern") as Dictionary<string, object>;
+                if (patterns == null) return false;
+                foreach (var pair in patterns)
+                {
+                    var pattern = read.Resolve(pair.Value) as PdfStream;
+                    if (pattern != null && read.Get(pattern.Dict, "Resources") == null) return false;
+                }
+            }
+            var annotations = read.Get(page, "Annots") as List<object>;
+            if (annotations != null)
+                foreach (var item in annotations)
+                {
+                    var annotation = read.Dict(item);
+                    var looks = annotation == null ? null : read.Get(annotation, "AP") as Dictionary<string, object>;
+                    if (looks == null) continue;
+                    foreach (var look in looks)
+                    {
+                        var resolved = read.Resolve(look.Value);
+                        var one = resolved as PdfStream;
+                        if (one != null) { if (read.Get(one.Dict, "Resources") == null) return false; continue; }
+                        var states = resolved as Dictionary<string, object>;
+                        if (states == null) continue;
+                        foreach (var state in states)
+                        {
+                            var appearance = read.Resolve(state.Value) as PdfStream;
+                            if (appearance != null && read.Get(appearance.Dict, "Resources") == null) return false;
+                        }
+                    }
+                }
+            return true;
         }
 
         private static byte[] Deflate(byte[] raw)
