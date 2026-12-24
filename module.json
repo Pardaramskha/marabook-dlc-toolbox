@@ -1,0 +1,16 @@
+{
+  "id": "toolbox",
+  "name": "Toolbox",
+  "title": "Des boîtes à outils pour l'Atelier",
+  "version": "0.1.0",
+  "contract": 2,
+  "features": [
+    "PDFaah, les outils PDF : Chop-Chop, scinder, fusionner, pages blanches, pivoter, filigrane, signer, compresser, convertir, verrouiller, Unlocker, contrôle d'impression, contrôle PDF/X",
+    "Chaque outil travaille sur un fichier de votre disque et en écrit un autre : l'original ne bouge jamais",
+    "Aucun service en ligne : tout se fait sur votre ordinateur"
+  ],
+  "entry": {
+    "assembly": "bin/Toolbox.Marabook.dll",
+    "type": "Toolbox.Module"
+  }
+}

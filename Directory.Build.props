@@ -1,0 +1,19 @@
+<Project>
+
+  <!-- Où est Marabook : le DLC se compile CONTRE Marabook.dll et
+       Marabook.Core.dll, sans les embarquer. MARABOOK_DLL (variable
+       d'environnement) désigne Marabook.dll ; à défaut, le dépôt voisin
+       « marabook », bâti en Release. -->
+  <PropertyGroup>
+    <MarabookDll Condition="'$(MARABOOK_DLL)' != ''">$(MARABOOK_DLL)</MarabookDll>
+    <MarabookDll Condition="'$(MARABOOK_DLL)' == ''">$(MSBuildThisFileDirectory)..\marabook\dotnet\Marabook.App\bin\Release\net8.0\Marabook.dll</MarabookDll>
+    <MarabookDir>$([System.IO.Path]::GetDirectoryName('$(MarabookDll)'))</MarabookDir>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <NoWarn>CS0618;CS1591;CS4014;CS0108;CS0414;CS0169;CS0649;CS0219;CS0162;SYSLIB0001;SYSLIB0014</NoWarn>
+  </PropertyGroup>
+
+</Project>
