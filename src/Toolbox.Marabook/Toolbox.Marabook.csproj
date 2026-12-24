@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Toolbox.Marabook : LE MODULE — la DLL que Marabook charge (« entry » de
+       module.json). Ses écrans, ses boîtes, IToolProvider. Compilé contre
+       Marabook.dll (le contrat des outils, ToolApi.cs) ; Avalonia, SkiaSharp
+       et Marabook viennent de l'application : le paquet ne porte que
+       Toolbox.Marabook.dll et Toolbox.Core.dll. -->
+
+  <PropertyGroup>
+    <AssemblyName>Toolbox.Marabook</AssemblyName>
+    <RootNamespace>Toolbox</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.22" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Toolbox.Core\Toolbox.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Marabook">
+      <HintPath>$(MarabookDll)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- SkiaSharp : celui que Marabook a déjà chargé (avec Avalonia), pas un second. -->
+    <Reference Include="SkiaSharp">
+      <HintPath>$(MarabookDir)\SkiaSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Marabook.Core">
+      <HintPath>$(MarabookDir)\Marabook.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>
