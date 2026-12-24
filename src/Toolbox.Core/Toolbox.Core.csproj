@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Toolbox.Core : les OPÉRATIONS, sans interface — testables seules, en
+       console. Compilé contre Marabook.Core.dll (le lecteur de PDF PdfLite,
+       le document pivot, les lecteurs et écrivains de textes), jamais
+       embarqué : Marabook l'a déjà chargé. -->
+
+  <PropertyGroup>
+    <AssemblyName>Toolbox.Core</AssemblyName>
+    <RootNamespace>Toolbox</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ToolboxTests" />
+    <InternalsVisibleTo Include="Toolbox.Marabook" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Marabook.Core">
+      <HintPath>$(MarabookDir)\Marabook.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

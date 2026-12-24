@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Les tests console des OPÉRATIONS (Toolbox.Core), sans interface : le
+       harnais maison de Marabook, repris tel quel. Marabook.Core.dll est
+       copié à côté : c'est lui qui lit les PDF et compose les textes. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ToolboxTests</AssemblyName>
+    <RootNamespace>Toolbox.Tests</RootNamespace>
+    <StartupObject>Toolbox.Tests.TestMain</StartupObject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\Toolbox.Core\Toolbox.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Marabook.Core">
+      <HintPath>$(MarabookDir)\Marabook.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>
