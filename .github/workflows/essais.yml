@@ -1,0 +1,68 @@
+# Les essais et la fabrique du DLC « Toolbox » (24/12/2026).
+#
+# À chaque poussée, et à la main (Actions > Essais > Run workflow) :
+#   1. sur Windows, Ubuntu et macOS : bâtit Marabook (le module se compile
+#      CONTRE lui), joue les tests des opérations (Toolbox.Core) ;
+#   2. sur Ubuntu : fabrique toolbox.mdlc et le dépose en artefact du run.
+#
+# RIEN N'EST PUBLIÉ ICI : la release (l'asset au nom STABLE toolbox.mdlc, que
+# le magasin de DLC de Marabook cherche dans releases/latest) se fait à la
+# main, à partir de l'artefact.
+#
+# Les essais à l'écran (essais/jouer.sh) ne sont pas encore joués ici : ils
+# demandent PDFium, qpdf et Poppler sur le runner, et une vraie fenêtre
+# (xvfb-run). Ils se jouent pour l'instant sur la machine d'essai.
+
+name: Essais
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: marabook-dlc-toolbox
+      - name: Marabook (le module se compile contre lui)
+        uses: actions/checkout@v4
+        with:
+          repository: Pardaramskha/marabook
+          # La branche de Marabook qui porte le contrat n° 2 des modules : la
+          # variable de dépôt MARABOOK_REF (Settings > Variables), sinon la
+          # branche de la 2.0.0. À ramener à main quand la 2.0.0 sera sortie.
+          ref: ${{ vars.MARABOOK_REF || 'feat/2.0.0' }}
+          path: marabook
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Bâtir Marabook
+        shell: bash
+        run: dotnet build marabook/dotnet/Marabook.App/Marabook.App.csproj -c Release --nologo -v q
+      - name: Tests des opérations
+        shell: bash
+        working-directory: marabook-dlc-toolbox
+        run: |
+          dotnet build tests/Toolbox.Tests.csproj -c Release --nologo -v q
+          dotnet tests/bin/Release/net8.0/ToolboxTests.dll
+      - name: Fabriquer toolbox.mdlc
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        working-directory: marabook-dlc-toolbox
+        run: outils/fabriquer.sh sortie
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: toolbox.mdlc
+          path: marabook-dlc-toolbox/sortie/toolbox.mdlc
+          if-no-files-found: error

@@ -4,9 +4,15 @@
 
 ## Où on en est
 
-- **Phase en cours : 1** (le contrat des modules, dans `marabook`, branche `feat/toolbox`).
+- **Phase en cours : 2, à son arrêt obligatoire** (24/12/2026). Les 13 outils de
+  PDFaah sont dans le module ; Marabook ne les porte plus. On attend l'accord de
+  Rémi avant la phase 3.
 - Phase 0 (état des lieux) : faite le 24/12/2026.
-- Arrêt obligatoire à la fin de la phase 2 : montrer le résultat à Rémi et attendre son accord.
+- Phase 1 (le contrat n° 2 des modules, dans `marabook`) : faite le 24/12/2026.
+- Phase 2 (déménager PDFaah) : faite le 24/12/2026, sauf ce que « Ce qui manque
+  à la phase 2 » liste plus bas.
+- À la fin du chantier, Rémi a autorisé (message du 24/12) : pousser `marabook`
+  sur la branche de la 2.0.0, pousser ce dépôt sur `main`, publier les releases.
 
 ## Dépôts et branches
 
@@ -97,14 +103,94 @@ Textes : `Aide.md` (sujet « L'Atelier », image `at-atelier.jpg`), `Tutoriel.md
 
 | Outil | État au 24/12 |
 | --- | --- |
-| `qpdf`, `pdfinfo`, `pdftotext` (poppler) | installation Homebrew lancée |
+| `qpdf` 12.4, `pdfinfo`, `pdftotext`, `pdfimages`, `pdftoppm` (Poppler) | installés par Homebrew, dans `/opt/homebrew/bin` |
 | LibreOffice, Microsoft Word | présents dans `/Applications` |
 | `pandoc`, `exiftool`, ImageMagick | absents : à installer aux phases 4 et 5 |
 | EPUBCheck 5.1.0 et un JRE 21 | dans un dossier temporaire, pas installés |
 
+## Chiffres après la phase 2 (macOS, 24/12/2026)
+
+| Mesure | Avant | Après |
+| --- | --- | --- |
+| Tests du cœur de Marabook | 6 551 | 6 460 (98 contrôles partis ici, 7 ajoutés au contrat) |
+| Tests de ce dépôt | 0 | 108 avec l'archive PDFium (105 sans) : les 98 venus de Marabook, 3 du contrôle d'impression, 7 nouveaux pour le compacteur |
+| Sonde `atelier` de Marabook | 44 | 14 (l'Atelier sans le DLC) |
+| Sonde `lot30` de Marabook | 118 | 59 (ce qui reste à Marabook) |
+| Sonde `modules` de Marabook | (n'existait pas) | 52 |
+| Essai du module, reprises | (dans les deux sondes) | 109 |
+| Essai du module, parcours par les gestes | (n'existait pas) | 145 |
+
+Les 162 libellés des deux anciennes sondes se retrouvent dans les 182 de
+`atelier` + `lot30` + reprises ; cinq sont reformulés, aucun n'a disparu.
+
+## Rejouer les essais du module
+
+```sh
+MARABOOK_PDFIUM_NUPKG=<archive PDFium> MARABOOK_PDFPIG_FOLDER=<les six DLL de PdfPig> \
+  essais/jouer.sh <dossier de travail> [parcours|reprises|tout] [--visible]
+dotnet run --project tests -c Release
+```
+
+Les six DLL de PdfPig : `lib/net8.0/` du paquet
+`https://api.nuget.org/v3-flatcontainer/pdfpig/0.1.16/pdfpig.0.1.16.nupkg`
+(empreinte dans `PdfPigPackage.cs` de Marabook), sans `DocumentLayoutAnalysis`.
+
+## Ce qui manque à la phase 2
+
+- Rien n'a été essayé sous Windows ni sous Linux.
+- Le niveau « système » (vrais événements du système, sélecteur de fichiers
+  compris) : voir `ESSAIS.md`.
+- Les cas qui fâchent (fichier vide, abîmé, énorme, dossier en lecture seule,
+  disque plein, fichier déplacé pendant le travail) ne sont pas joués par les
+  gestes ; quelques refus le sont par les reprises.
+- Glisser-déposer et annulation en cours de travail : phase 3.
+- Fichiers d'essai à demander à Rémi : un `.docx` de Word, un HEIC, un PDF
+  d'imprimeur, un BAT PDF/X de Marabook (`TOOLBOX_PDFX`).
+- L'installation en ligne depuis le catalogue (release + empreinte) : pas de
+  release publiée, donc pas jouée.
+
 ## Décisions prises
 
-(aucune pour l'instant)
+Contrat (phase 1) :
+- Interfaces à part, cherchées par `is` : `IToolProvider`, `IToolBoxExtras`,
+  `IDependencyProvider`, `IModuleTrial`. Aucun membre ajouté à `IMarabookModule` ;
+  Mental-O 1.0.1 publié se charge toujours (sonde `modules`).
+- `module.json` porte `"contract": 2` ; Marabook refuse un module d'un contrat
+  plus récent que le sien, avec un message.
+- Un outil de module occupe toute la zone sous le fil d'Ariane de l'Atelier.
+- `ITool.PendingWork` rend le nom du travail à citer dans l'avertissement.
+- Le journal des outils est le dossier des rapports de plantage.
+- Mise à jour d'un module chargé : par renommage (`.maj`), appliquée au redémarrage.
+- Un paquet dont l'empreinte ne se vérifie pas : on prévient et on demande.
+- Le premier module qui déclare une clé d'outil la garde.
+
+Déménagement (phase 2) :
+- Le module garde les clés d'outils de Marabook 2.0.0 : onglets, historique et
+  palette retrouvent leurs outils.
+- Un `PdfaahView` par outil ouvert.
+- Sans le DLC, l'Atelier montre WGYC et une tuile « Installer la Toolbox », qui
+  ouvre la page du module dans le magasin.
+- Les trois sondes d'images de Marabook relisent leurs PDF avec Poppler
+  (`MARABOOK_PROBE_POPPLER`) au lieu de PDFium.
+- **Boutons au clavier** : `Buttons.cs` de Marabook rend tous ses boutons non
+  focalisables (« le clavier reste au texte »). Les outils passent par
+  `ToolButtons`, qui les rend atteignables par Tab ; dans Marabook, les tuiles
+  de l'Atelier, le bouton de retour et la tuile Toolbox le sont aussi. Le reste
+  de Marabook n'est pas touché.
+- **Deux corrections faites malgré « uniquement déplacer »**, parce que les
+  essais de bout en bout ne passaient pas sans elles ; chacune a son commit :
+  1. Compresser : sur un vrai PDF de LibreOffice, la version « allégée » pesait
+     plus que l'original (PDFium laisse l'image d'origine dans les ressources de
+     la page). Le compacteur retire maintenant des ressources les images qu'une
+     page ne dessine plus (`PdfCompact.DropUnusedXObjects`, 7 tests).
+  2. Chop-Chop : après « Enregistrer sous… », l'outil prévenait encore d'un
+     travail à perdre.
+- L'application locale de Rémi n'est pas redéployée pendant le chantier : elle
+  perdrait les outils PDF tant que le DLC n'est pas publié.
+
+## Mesures
+
+(à faire en phase 3 : le PDF de 500 pages, les 30 photos)
 
 ## Blocages
 

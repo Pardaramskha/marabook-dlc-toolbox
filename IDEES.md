@@ -16,6 +16,17 @@ elle sert, sa taille (S, M, L), ce qui bloque.
 | Verrou AES-256 | Un chiffrement plus fort que l'AES-128 actuel | M | rien |
 | PDF vers Word : lignes répétées et appels de note | Dire combien de lignes répétées ont été écartées, garder les appels de note | S | rien |
 
+### Découvert pendant les essais de la phase 2 (24/12/2026)
+
+| Idée | À quoi elle sert | Taille | Ce qui bloque |
+| --- | --- | --- | --- |
+| Pastilles de couleur au clavier (Filigrane) | Choisir la couleur sans souris | S | les pastilles viennent de `ColorMenus` de Marabook, qui ne prend pas le focus |
+| Chop-Chop au clavier | Choisir, avancer et reculer des pages sans souris | M | la sélection des vignettes ne se fait qu'au clic |
+| Placer la signature au clavier | Poser la signature sans souris (flèches) | S | le placement ne se fait qu'au clic dans la page |
+| Compresser : l'image partagée par plusieurs pages | Réduire aussi les autres emplois d'une image déjà réduite sur une page (aujourd'hui : « 2 réduites sur 3 ») | S | à comprendre côté PDFium |
+| Fusionner : un nom long touche le nombre de pages | Lire « …été.pdf » et « 8 pages » séparément | S | rien |
+| PDF vers Word : titres pris pour des lignes répétées | Ne pas écarter « Chapitre 1 », « Chapitre 2 »… en tête de page (ils ne diffèrent que par un chiffre) | S | la règle des titres courants est dans `PdfImport`, côté Marabook |
+
 ## Lettres et le néant
 
 | Idée | À quoi elle sert | Taille | Ce qui bloque |
@@ -44,3 +55,13 @@ elle sert, sa taille (S, M, L), ce qui bloque.
 | --- | --- | --- | --- |
 | Enregistrer une suite d'outils et la rejouer | Refaire le même traitement sur d'autres fichiers | L | rien |
 | Surveiller un dossier | Traiter ce qui y arrive | M | rien |
+
+## Icônes à dessiner
+
+Toutes les icônes viennent du jeu de Marabook (Phosphor). Rien n'est encore
+dessiné pour la Toolbox : la tuile « Installer la Toolbox » et le module
+portent `gear-six-bold`, faute d'une boîte à outils dans le jeu.
+
+| Icône | Pour | Aujourd'hui |
+| --- | --- | --- |
+| Une boîte à outils | Le module, sa tuile dans l'Atelier | `gear-six-bold` |
