@@ -126,57 +126,11 @@ namespace Toolbox.Pdf
 
         // ================================================================ briques communes
 
-        private static TextBlock Heading(string text)
-        {
-            return new TextBlock { Text = text, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Chrome.Ink, Margin = new Thickness(0, 22, 0, 4) };
-        }
-
-        private static TextBlock Paragraph(string text)
-        {
-            return new TextBlock { Text = text, Foreground = Chrome.SoftText, TextWrapping = TextWrapping.Wrap, MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6) };
-        }
-
-        private static string Megabytes(long bytes)
-        {
-            var culture = CultureInfo.CurrentCulture;
-            if (bytes >= 1024 * 1024) return (bytes / 1048576.0).ToString("0.0", culture) + " Mo";
-            return Math.Max(1, bytes / 1024).ToString("N0", culture) + " Ko";
-        }
-
-        /// <summary>La carte d'un rapport : le résumé, puis une ligne par constat (pastille verte, orange ou rouge).</summary>
-        private static Border ReportCard(string title, string summary, bool clean, List<string[]> lines, Action copy)
-        {
-            var column = new StackPanel();
-            var top = new DockPanel();
-            if (copy != null)
-            {
-                var button = ToolButtons.IconText("copy-simple-bold", "Copier le rapport", "Copie ce rapport, en texte, dans le presse-papiers", Buttons.Compact, Buttons.Look.Outline);
-                button.Tag = "atelier-report-copy";
-                button.Click += delegate { copy(); };
-                SetDock(button, Dock.Right);
-                top.Children.Add(button);
-            }
-            top.Children.Add(new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, Foreground = Chrome.Ink, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
-            column.Children.Add(top);
-            column.Children.Add(new TextBlock { Text = summary, Foreground = clean ? (IBrush)Chrome.Ok : Chrome.Warn, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 4), Tag = "atelier-report-summary" });
-            foreach (var line in lines)
-            {
-                var row = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
-                var tone = line[0] == "2" ? (IBrush)Chrome.Danger : line[0] == "1" ? Chrome.Warn : Chrome.Ok;
-                // Accessibilité (22/11) : pour qui confond les couleurs, un signe à la place du point.
-                Control dot = Marabook.Settings.AppSettings.ColorBlindSafe
-                    ? (Control)new TextBlock { Text = Chrome.Sign(line[0] == "2" ? 2 : line[0] == "1" ? 1 : 0), Foreground = tone, FontWeight = FontWeight.Bold, Width = 12, Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Top, Tag = "report-sign" }
-                    : new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 5, 9, 0), VerticalAlignment = VerticalAlignment.Top, Background = tone };
-                SetDock(dot, Dock.Left);
-                row.Children.Add(dot);
-                var text = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Chrome.Ink, Tag = "atelier-report-line" };
-                if (line[1].Length > 0) text.Inlines.Add(new Avalonia.Controls.Documents.Run(line[1] + " — ") { FontWeight = FontWeight.SemiBold });
-                text.Inlines.Add(new Avalonia.Controls.Documents.Run(line[2]));
-                row.Children.Add(text);
-                column.Children.Add(row);
-            }
-            return new Border { Background = Chrome.CardBg, BorderBrush = Chrome.Border, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 12, 16, 14), Margin = new Thickness(0, 12, 0, 0), MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Left, Child = column, Tag = "atelier-report" };
-        }
+        // 25/12 (phase 3) : ces briques sont celles du socle commun (Socle/ToolKit.cs) ; les noms restent, les écrans repris ne changent pas.
+        private static TextBlock Heading(string text) { return ToolKit.Heading(text); }
+        private static TextBlock Paragraph(string text) { return ToolKit.Paragraph(text); }
+        private static string Megabytes(long bytes) { return ToolKit.Megabytes(bytes); }
+        private static Border ReportCard(string title, string summary, bool clean, List<string[]> lines, Action copy) { return ToolKit.ReportCard(title, summary, clean, lines, copy); }
 
         private Button ChooseButton(string label, Func<string, Task> run)
         {
@@ -487,8 +441,10 @@ namespace Toolbox.Pdf
             {
                 var document = _unlockDocument;
                 var bytes = await Task.Run(delegate { return Pdfium.Unlock(document); });
-                await Task.Run(delegate { File.WriteAllBytes(target, bytes); });
+                await Task.Run(delegate { SafeFile.Write(target, bytes); });
                 _unlockResult.Children.Add(new TextBlock { Text = "Copie déverrouillée écrite : " + target + " (" + Megabytes(bytes.LongLength) + ").", Foreground = Chrome.Ok, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Tag = "atelier-unlock-done" });
+                LastWritten = new List<string> { target };
+                _unlockResult.Children.Add(ToolKit.ResultBar(_host, LastWritten, _tool));
                 LastUnlockState = "déverrouillé";
                 return true;
             }
@@ -519,6 +475,10 @@ namespace Toolbox.Pdf
         private PdfJob _job;
         private StackPanel _toolFile, _toolOptions;
         private TextBlock _toolStatus;
+        // 25/12 (phase 3) : sous le statut, ce qu'on fait du résultat — la barre « après coup », ou le lot en cours.
+        private StackPanel _toolResult;
+        /// <summary>Ce que l'outil vient d'écrire (essais).</summary>
+        internal List<string> LastWritten = new List<string>();
         private Image _previewImage;
         private TextBlock _previewNote;
         private int _previewGeneration;
@@ -580,6 +540,8 @@ namespace Toolbox.Pdf
             _page.Children.Add(_toolOptions);
             _toolStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false, Tag = "atelier-tool-status" };
             _page.Children.Add(_toolStatus);
+            _toolResult = new StackPanel { Tag = "atelier-tool-result" };
+            _page.Children.Add(_toolResult);
         }
 
         private void Say(string text, bool ok, bool problem)
@@ -590,6 +552,16 @@ namespace Toolbox.Pdf
             _toolStatus.Text = text ?? "";
             _toolStatus.Foreground = problem ? (IBrush)Chrome.Danger : ok ? Chrome.Ok : Chrome.SoftText;
             _toolStatus.IsVisible = !string.IsNullOrEmpty(text);
+            if (_toolResult != null && !_lotRunning) _toolResult.Children.Clear();
+        }
+
+        /// <summary>Le travail est écrit : le statut le dit, et la barre « après coup » propose d'ouvrir le résultat,
+        /// de le montrer dans son dossier, ou de le donner à un autre outil.</summary>
+        private void Done(string text, params string[] written)
+        {
+            Say(text, true, false);
+            LastWritten = new List<string>(written);
+            if (_toolResult != null && written.Length > 0) _toolResult.Children.Add(ToolKit.ResultBar(_host, written, _tool));
         }
 
         /// <summary>Un réglage a bougé : le résultat écrit n'est plus celui de l'écran.</summary>
@@ -609,6 +581,10 @@ namespace Toolbox.Pdf
             _job = null;
             _compressed = null;
             _previewGeneration++;
+            var lot = _pendingLot;
+            _pendingLot = null;
+            _lot = null;
+            _lotMaker = null;
             if (_toolFile != null) _toolFile.Children.Clear();
             if (_toolOptions != null) _toolOptions.Children.Clear();
             Say(null, false, false);
@@ -645,6 +621,7 @@ namespace Toolbox.Pdf
                 Say("Le fichier n'a pas pu être ouvert : " + error.Message, false, true);
                 return false;
             }
+            _lot = lot;
             FillTool();
             return true;
         }
@@ -670,6 +647,8 @@ namespace Toolbox.Pdf
             card.Children.Add(new TextBlock { Text = _job.Name, FontWeight = FontWeight.SemiBold, Foreground = Chrome.Ink, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 420, Tag = "atelier-tool-name" });
             card.Children.Add(new TextBlock { Text = "   " + PagesLabel(_job.Pages) + " · " + Mm(first[0]) + " × " + Mm(first[1]) + " mm · " + Megabytes(_job.Bytes.LongLength), Foreground = Chrome.SoftText, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
             _toolFile.Children.Add(new Border { Background = Chrome.CardBg, BorderBrush = Chrome.Border, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 9, 14, 9), Margin = new Thickness(0, 12, 0, 4), HorizontalAlignment = HorizontalAlignment.Left, Child = card, Tag = "atelier-tool-card" });
+            if (InLot)
+                _toolFile.Children.Add(new TextBlock { Text = "Lot de " + _lot.Count + " PDF. Les réglages s'appliquent à chacun ; l'aperçu montre " + _job.Name + ". Chaque résultat s'écrit sous un nouveau nom, dans le dossier que vous choisirez.", Foreground = Chrome.SoftText, TextWrapping = TextWrapping.Wrap, MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0), Tag = "atelier-lot-note" });
             if (_tool == ToolSplit) FillSplit();
             else if (_tool == ToolBlank) FillBlank();
             else if (_tool == ToolRotate) FillRotate();
@@ -714,13 +693,15 @@ namespace Toolbox.Pdf
         /// <summary>Le bouton principal d'un outil : il demande où écrire, puis lance « run(chemin) ».</summary>
         private Button SaveButton(string label, string tip, string suggested, Func<string, Task> run)
         {
-            var button = ToolButtons.IconText("file-arrow-down-bold", label, tip, Buttons.Bar, Buttons.Look.Primary);
+            var lot = InLot;
+            var button = ToolButtons.IconText("file-arrow-down-bold", lot ? LotLabel() : label, lot ? "Applique ces réglages à chaque PDF du lot, dans le dossier que vous choisissez. Les originaux ne bougent pas." : tip, Buttons.Bar, Buttons.Look.Primary);
             button.Tag = "atelier-tool-save";
             button.HorizontalAlignment = HorizontalAlignment.Left;
             button.Margin = new Thickness(0, 16, 0, 0);
             button.Click += async delegate
             {
                 if (_job == null) return;
+                if (lot) { await RunLot(); return; }
                 var target = await _host.PickSave(label.TrimEnd('…'), PdfFilter, suggested);
                 if (target != null) await run(target);
             };
@@ -741,9 +722,9 @@ namespace Toolbox.Pdf
                 Say("Écriture de " + Path.GetFileName(target) + "…", false, false);
                 var bytes = await Task.Run(make);
                 if (bytes == null || bytes.Length == 0) { Say("Le PDF n'a pas pu être préparé.", false, true); return false; }
-                await Task.Run(delegate { File.WriteAllBytes(target, bytes); });
+                await Task.Run(delegate { SafeFile.Write(target, bytes); });
                 if (_job != null) _job.Saved = true;
-                Say(done + " " + target + " (" + Megabytes(bytes.LongLength) + ").", true, false);
+                Done(done + " " + target + " (" + Megabytes(bytes.LongLength) + ").", target);
                 return true;
             }
             catch (Exception error)
@@ -754,13 +735,7 @@ namespace Toolbox.Pdf
             }
         }
 
-        /// <summary>Un nom libre dans ce dossier : « nom.pdf », sinon « nom (2).pdf »…</summary>
-        private static string FreeName(string folder, string stem, string extension)
-        {
-            var path = Path.Combine(folder, stem + extension);
-            for (var n = 2; File.Exists(path) && n < 1000; n++) path = Path.Combine(folder, stem + " (" + n + ")" + extension);
-            return path;
-        }
+        private static string FreeName(string folder, string stem, string extension) { return SafeFile.Free(folder, stem, extension); }
 
         // ---- l'aperçu
 
@@ -898,9 +873,9 @@ namespace Toolbox.Pdf
                         return new[] { Pdfium.Extract(document, head), Pdfium.Extract(document, tail) };
                     }
                 });
-                await Task.Run(delegate { File.WriteAllBytes(firstPath, parts[0]); File.WriteAllBytes(secondPath, parts[1]); });
+                await Task.Run(delegate { SafeFile.Write(firstPath, parts[0]); SafeFile.Write(secondPath, parts[1]); });
                 job.Saved = true;
-                Say("Deux fichiers écrits : " + Path.GetFileName(firstPath) + " (" + PagesLabel(after) + ") et " + Path.GetFileName(secondPath) + " (" + PagesLabel(job.Pages - after) + "), dans " + Path.GetDirectoryName(firstPath) + ".", true, false);
+                Done("Deux fichiers écrits : " + Path.GetFileName(firstPath) + " (" + PagesLabel(after) + ") et " + Path.GetFileName(secondPath) + " (" + PagesLabel(job.Pages - after) + "), dans " + Path.GetDirectoryName(firstPath) + ".", firstPath, secondPath);
                 return true;
             }
             catch (Exception error)
@@ -1042,6 +1017,21 @@ namespace Toolbox.Pdf
             options.Children.Add(which);
             _rotateList = new TextBox { Watermark = "1-3, 7", Width = 200, Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false, Tag = "atelier-rotate-list" };
             options.Children.Add(_rotateList);
+            _lotMaker = delegate
+            {
+                int turns = RotateTurns(), which = _rotateWhich.SelectedIndex;
+                var list = _rotateList.Text;
+                return delegate(PdfJob job)
+                {
+                    string problem = null;
+                    var pages = new List<int>();
+                    if (which == 3) pages = PdfPages.Parse(list, job.Pages, out problem);
+                    else for (var i = 0; i < job.Pages; i++) if (which == 0 || (which == 1 && i % 2 == 0) || (which == 2 && i % 2 == 1)) pages.Add(i);
+                    if (pages == null || pages.Count == 0) throw new BatchRefusal(problem ?? "aucune page à tourner dans ce PDF.");
+                    var chosen = new HashSet<int>(pages);
+                    return Pdfium.Rotate(job.Bytes, delegate(int index) { return chosen.Contains(index) ? turns : 0; });
+                };
+            };
             options.Children.Add(SaveButton("Enregistrer sous…", "Écrit le PDF aux pages tournées, dans un nouveau fichier", _job.Stem + " (pivoté).pdf", async delegate(string target)
             {
                 string problem;
@@ -1146,6 +1136,12 @@ namespace Toolbox.Pdf
             _markPages = Choice("atelier-mark-pages", 0, "Toutes", "Toutes sauf la première", "La première seulement");
             pages.Children.Add(_markPages);
             options.Children.Add(pages);
+            _lotMaker = delegate
+            {
+                var mark = ReadWatermark();
+                if (mark.Text.Length == 0) { Say("Écrivez le texte du filigrane.", false, true); return null; }
+                return delegate(PdfJob job) { return Pdfium.AddWatermark(job.Bytes, mark); };
+            };
             options.Children.Add(SaveButton("Enregistrer sous…", "Écrit le PDF avec son filigrane, dans un nouveau fichier", _job.Stem + " (filigrane).pdf", async delegate(string target) { await RunWatermark(ReadWatermark(), target); }));
             columns.Children.Add(options);
             columns.Children.Add(PreviewBlock(""));
@@ -1448,11 +1444,24 @@ namespace Toolbox.Pdf
             _compressLevel.MinWidth = 300;
             level.Children.Add(_compressLevel);
             _toolOptions.Children.Add(level);
-            var go = ToolButtons.IconText(IconCompress, "Compresser", "Prépare la version allégée et dit ce qu'on y gagne. Rien n'est encore écrit.", Buttons.Bar, Buttons.Look.Primary);
+            _lotMaker = delegate
+            {
+                var chosen = Math.Max(0, _compressLevel.SelectedIndex);
+                return delegate(PdfJob job)
+                {
+                    PdfCompactReport report;
+                    Pdfium.ImageDiet diet;
+                    var best = CompressBytes(job, chosen, out report, out diet);
+                    if (best == null) throw new BatchRefusal(report != null && report.Problem != null ? report.Problem : "le PDF n'a pas pu être compressé.");
+                    if (!WorthIt(report)) throw new BatchRefusal("déjà aussi léger que ce niveau sait le rendre (" + Megabytes(report.Before) + ").");
+                    return best;
+                };
+            };
+            var go = ToolButtons.IconText(IconCompress, InLot ? LotLabel() : "Compresser", InLot ? "Compresse chaque PDF du lot, dans le dossier que vous choisissez. Les originaux ne bougent pas." : "Prépare la version allégée et dit ce qu'on y gagne. Rien n'est encore écrit.", Buttons.Bar, Buttons.Look.Primary);
             go.Tag = "atelier-compress-go";
             go.HorizontalAlignment = HorizontalAlignment.Left;
             go.Margin = new Thickness(0, 16, 0, 0);
-            go.Click += async delegate { await RunCompress(Math.Max(0, _compressLevel.SelectedIndex)); };
+            go.Click += async delegate { if (InLot) await RunLot(); else await RunCompress(Math.Max(0, _compressLevel.SelectedIndex)); };
             _toolOptions.Children.Add(go);
             _compressResult = new StackPanel { Tag = "atelier-compress-result" };
             _toolOptions.Children.Add(_compressResult);
@@ -1467,32 +1476,12 @@ namespace Toolbox.Pdf
             _compressed = null;
             if (_compressResult != null) _compressResult.Children.Clear();
             Say("Compression de " + job.Name + "…", false, false);
-            var diet = level == 0 ? null : new Pdfium.ImageDiet { MaxDpi = level == 1 ? 150 : 96 };
-            var quality = level == 1 ? 75 : 55;
-            if (diet != null) diet.Encode = delegate(byte[] pixels, int width, int height, int stride, int format, int newWidth, int newHeight) { return PdfImages.EncodeJpeg(pixels, width, height, stride, format, newWidth, newHeight, quality); };
             PdfCompactReport report = null;
+            Pdfium.ImageDiet diet = null;
             byte[] best = null;
             try
             {
-                await Task.Run(delegate
-                {
-                    var bytes = job.Bytes;
-                    if (diet != null) bytes = Pdfium.DietImages(bytes, diet);
-                    PdfCompactReport compact;
-                    var shrunk = PdfCompact.Shrink(bytes, out compact);
-                    report = compact;
-                    report.Before = job.Bytes.LongLength;
-                    // Sans réécriture possible, on garde au moins ce que PDFium a rendu.
-                    var candidate = shrunk ?? (diet != null ? bytes : null);
-                    if (candidate == null) return;
-                    // Le résultat doit se rouvrir, avec le même nombre de pages : sinon il n'existe pas.
-                    int error;
-                    using (var check = Pdfium.Open(candidate, null, out error))
-                        if (check == null || check.PageCount != job.Pages) { report.Problem = "La version allégée ne se relit pas correctement : elle a été écartée."; return; }
-                    report.Problem = null;
-                    report.After = candidate.LongLength;
-                    best = candidate;
-                });
+                await Task.Run(delegate { best = CompressBytes(job, level, out report, out diet); });
             }
             catch (Exception error)
             {
@@ -1506,7 +1495,7 @@ namespace Toolbox.Pdf
             if (best == null) { Say(report == null || report.Problem == null ? "Le PDF n'a pas pu être compressé." : report.Problem, false, true); return report; }
             var lines = new List<string[]>();
             var gain = report.Before - report.After;
-            var worth = gain > Math.Max(2048, report.Before / 100);
+            var worth = WorthIt(report);
             if (diet != null)
                 lines.Add(new[] { diet.Replaced > 0 ? "0" : "1", "Images", diet.Seen == 0 ? "ce PDF n'en a pas." : diet.Replaced + " réduite" + (diet.Replaced > 1 ? "s" : "") + " sur " + diet.Seen + (diet.Replaced > 0 ? " (" + Megabytes(diet.Before) + " → " + Megabytes(diet.After) + ")" : "") + (diet.Skipped > 0 ? " ; " + diet.Skipped + " laissée" + (diet.Skipped > 1 ? "s" : "") + " telle" + (diet.Skipped > 1 ? "s" : "") + " quelle" + (diet.Skipped > 1 ? "s" : "") + " (déjà légère, transparente, CMJN ou au trait)." : ".") });
             lines.Add(new[] { "0", "Réécriture", (report.Orphans == 0 ? "aucun objet inutile" : report.Orphans + " objet" + (report.Orphans > 1 ? "s" : "") + " que plus rien ne citait") + ", " + (report.Duplicates == 0 ? "aucun doublon" : report.Duplicates + " doublon" + (report.Duplicates > 1 ? "s" : "")) + ", " + (report.Deflated == 0 ? "aucun flux à compresser." : report.Deflated + " flux compressé" + (report.Deflated > 1 ? "s." : ".")) });
@@ -1527,6 +1516,36 @@ namespace Toolbox.Pdf
             }
             else if (worth) { _compressed = best; job.Saved = false; }
             return report;
+        }
+
+        /// <summary>Le gain vaut-il un fichier de plus ? (Plus de 2 Ko et plus de 1 %.)</summary>
+        private static bool WorthIt(PdfCompactReport report)
+        {
+            return report != null && report.Before - report.After > Math.Max(2048, report.Before / 100);
+        }
+
+        /// <summary>LE CŒUR DE LA COMPRESSION (sorti de RunCompress le 25/12 : un fichier seul et le lot font le même
+        /// travail). level : 0 sans perte, 1 équilibré, 2 fort. Rend la version allégée, relue et vérifiée (même
+        /// nombre de pages) — ou null, et report.Problem dit pourquoi.</summary>
+        private static byte[] CompressBytes(PdfJob job, int level, out PdfCompactReport report, out Pdfium.ImageDiet diet)
+        {
+            diet = level == 0 ? null : new Pdfium.ImageDiet { MaxDpi = level == 1 ? 150 : 96 };
+            var quality = level == 1 ? 75 : 55;
+            if (diet != null) diet.Encode = delegate(byte[] pixels, int width, int height, int stride, int format, int newWidth, int newHeight) { return PdfImages.EncodeJpeg(pixels, width, height, stride, format, newWidth, newHeight, quality); };
+            var bytes = job.Bytes;
+            if (diet != null) bytes = Pdfium.DietImages(bytes, diet);
+            var shrunk = PdfCompact.Shrink(bytes, out report);
+            report.Before = job.Bytes.LongLength;
+            // Sans réécriture possible, on garde au moins ce que PDFium a rendu.
+            var candidate = shrunk ?? (diet != null ? bytes : null);
+            if (candidate == null) return null;
+            // Le résultat doit se rouvrir, avec le même nombre de pages : sinon il n'existe pas.
+            int error;
+            using (var check = Pdfium.Open(candidate, null, out error))
+                if (check == null || check.PageCount != job.Pages) { report.Problem = "La version allégée ne se relit pas correctement : elle a été écartée."; return null; }
+            report.Problem = null;
+            report.After = candidate.LongLength;
+            return candidate;
         }
 
         internal async Task<bool> SaveCompressed(string target)
@@ -1587,50 +1606,42 @@ namespace Toolbox.Pdf
         /// <summary>Une image JPEG par page, dans ce dossier. Rend le nombre d'images écrites (−1 si rien n'a pu se faire).</summary>
         internal async Task<int> RunJpeg(string folder, int dpi, int quality)
         {
-            if (_job == null) return -1;
+            if (_job == null || _lotRunning) return -1;
             var job = _job;
             var digits = Math.Max(2, job.Pages.ToString(CultureInfo.InvariantCulture).Length);
-            var written = 0;
-            string firstName = null;
+            var names = new List<string>();
+            for (var i = 0; i < job.Pages; i++) names.Add((i + 1).ToString(CultureInfo.InvariantCulture));
+            Say(null, false, false);
+            // 25/12 (phase 3) : une page est « un fichier du lot » — avancement, annulation, et aucune image à
+            // moitié écrite. Le PDF reste ouvert d'un bout à l'autre : il n'est lu qu'une fois.
+            BatchResult result;
+            int error;
+            var document = await Task.Run(delegate { return Pdfium.Open(job.Bytes, null, out error); });
+            if (document == null) { Say("Le PDF n'a pas pu être relu.", false, true); return -1; }
             try
             {
-                await Task.Run(delegate
+                var sizes = document.Sizes();
+                result = await ToolKit.RunLot(_host, _toolResult, names, delegate(string name, System.Threading.CancellationToken token)
                 {
-                    int error;
-                    using (var document = Pdfium.Open(job.Bytes, null, out error))
-                    {
-                        if (document == null) throw new InvalidOperationException(Pdfium.ErrorText(error) + ".");
-                        var sizes = document.Sizes();
-                        for (var i = 0; i < document.PageCount; i++)
-                        {
-                            var longest = (int)Math.Round(Math.Max(sizes[i][0], sizes[i][1]) / 72.0 * dpi);
-                            longest = Math.Max(16, Math.Min(12000, longest));
-                            int width, height;
-                            var pixels = document.Render(i, longest, out width, out height);
-                            var jpeg = pixels == null ? null : PdfImages.EncodeJpeg(pixels, width, height, width * 4, 3, 0, 0, quality);
-                            if (jpeg == null) throw new InvalidOperationException("la page " + (i + 1) + " n'a pas pu être dessinée.");
-                            var path = FreeName(folder, job.Stem + "-" + (i + 1).ToString(new string('0', digits), CultureInfo.InvariantCulture), ".jpg");
-                            File.WriteAllBytes(path, jpeg);
-                            if (firstName == null) firstName = Path.GetFileName(path);
-                            written++;
-                            var done = written;
-                            Ui.Post(Avalonia.Threading.DispatcherPriority.Background, delegate { if (_job == job) Say("Page " + done + " sur " + job.Pages + "…", false, false); });
-                        }
-                    }
-                });
+                    var i = int.Parse(name, CultureInfo.InvariantCulture) - 1;
+                    var longest = (int)Math.Round(Math.Max(sizes[i][0], sizes[i][1]) / 72.0 * dpi);
+                    longest = Math.Max(16, Math.Min(12000, longest));
+                    int width, height;
+                    var pixels = document.Render(i, longest, out width, out height);
+                    var jpeg = pixels == null ? null : PdfImages.EncodeJpeg(pixels, width, height, width * 4, 3, 0, 0, quality);
+                    if (jpeg == null) throw new BatchRefusal("la page " + (i + 1) + " n'a pas pu être dessinée.");
+                    var path = FreeName(folder, job.Stem + "-" + (i + 1).ToString(new string('0', digits), CultureInfo.InvariantCulture), ".jpg");
+                    SafeFile.Write(path, jpeg, token);
+                    return new[] { path };
+                }, "Pages de " + job.Name + " en JPEG à " + dpi + " ppp", _tool, delegate(bool on) { _lotRunning = on; });
             }
-            catch (Exception error)
-            {
-                if (!Expected(error)) throw;
-                Say("La conversion s'est arrêtée" + (written > 0 ? " après " + written + " image" + (written > 1 ? "s" : "") : "") + " : " + error.Message, false, true);
-                return written > 0 ? written : -1;
-            }
-            job.Saved = true;
-            // Le dernier « Page n sur N… » posté peut encore arriver : le bilan passe après lui.
-            Ui.Post(Avalonia.Threading.DispatcherPriority.Background, delegate { if (_job == job) Say((written == 1 ? "1 image écrite" : written + " images écrites") + " à " + dpi + " ppp, dans " + folder + " (" + firstName + (written > 1 ? ", …" : "") + ").", true, false); });
-            LastToolOk = true;
+            finally { document.Dispose(); }
+            var written = result.Written.Count;
+            if (written > 0 && !result.Cancelled && result.Refused.Count == 0) job.Saved = true;
+            LastWritten = new List<string>(result.Written);
+            LastToolOk = written > 0 && result.Refused.Count == 0 && !result.Cancelled;
             LastToolStatus = written + " images";
-            return written;
+            return written > 0 ? written : -1;
         }
 
         /// <summary>Le texte du PDF, en document Word. Vrai si c'est fait.</summary>
@@ -1648,9 +1659,9 @@ namespace Toolbox.Pdf
                     Say(job.Name + " n'a pas de texte à donner : c'est sans doute un PDF scanné, fait d'images. Il ne se convertit pas en Word.", false, true);
                     return false;
                 }
-                await Task.Run(delegate { Docx.Export(result.Document, StyleSheet.CreateDefault(), target); });
+                await Task.Run(delegate { SafeFile.Write(target, delegate(string partial) { Docx.Export(result.Document, StyleSheet.CreateDefault(), partial); }); });
                 job.Saved = true;
-                Say("Document Word écrit : " + target + " — " + (result.Paragraphs == 1 ? "1 paragraphe" : result.Paragraphs + " paragraphes") + (result.Headings > 0 ? ", dont " + (result.Headings == 1 ? "1 titre" : result.Headings + " titres") : "") + ", tirés de " + PagesLabel(result.Pages) + ".", true, false);
+                Done("Document Word écrit : " + target + " — " + (result.Paragraphs == 1 ? "1 paragraphe" : result.Paragraphs + " paragraphes") + (result.Headings > 0 ? ", dont " + (result.Headings == 1 ? "1 titre" : result.Headings + " titres") : "") + ", tirés de " + PagesLabel(result.Pages) + ".", target);
                 return true;
             }
             catch (Exception error)
@@ -1686,6 +1697,20 @@ namespace Toolbox.Pdf
             };
             _toolOptions.Children.Add(show);
             _lockFirst.TextChanged += delegate { Touch(); };
+            _lotMaker = delegate
+            {
+                var password = _lockFirst.Text ?? "";
+                if (password != (_lockSecond.Text ?? "")) { Say("Les deux mots de passe ne sont pas les mêmes.", false, true); return null; }
+                var weak = PdfLock.PasswordProblem(password);
+                if (weak != null) { Say(weak, false, true); return null; }
+                return delegate(PdfJob job)
+                {
+                    string why;
+                    var locked = LockAndVerify(job, password, out why);
+                    if (locked == null) throw new BatchRefusal(why ?? "la copie verrouillée n'a pas pu être préparée.");
+                    return locked;
+                };
+            };
             _toolOptions.Children.Add(SaveButton("Enregistrer la copie verrouillée…", "Écrit une copie du PDF qui ne s'ouvre qu'avec ce mot de passe", _job.Stem + " (verrouillé).pdf", async delegate(string target)
             {
                 if ((_lockFirst.Text ?? "") != (_lockSecond.Text ?? "")) { Say("Les deux mots de passe ne sont pas les mêmes.", false, true); return; }
@@ -1703,20 +1728,26 @@ namespace Toolbox.Pdf
             if (weak != null) { Say(weak, false, true); return false; }
             var job = _job;
             string problem = null;
-            var done = await WriteResult(target, delegate
-            {
-                string why;
-                var locked = PdfLock.Encrypt(job.Bytes, password, out why);
-                if (locked == null) { problem = why; return null; }
-                int error;
-                using (var closed = Pdfium.Open(locked, null, out error))
-                    if (closed != null || error != Pdfium.ErrorPassword) { problem = "La copie verrouillée s'ouvre sans mot de passe : elle n'a pas été écrite."; return null; }
-                using (var open = Pdfium.Open(locked, password, out error))
-                    if (open == null || open.PageCount != job.Pages) { problem = "La copie verrouillée ne se rouvre pas avec son mot de passe : elle n'a pas été écrite."; return null; }
-                return locked;
-            }, "Copie verrouillée écrite (elle ne s'ouvre qu'avec le mot de passe) :");
+            var done = await WriteResult(target, delegate { return LockAndVerify(job, password, out problem); }, "Copie verrouillée écrite (elle ne s'ouvre qu'avec le mot de passe) :");
             if (!done && problem != null) Say(problem, false, true);
             return done;
+        }
+
+        /// <summary>La copie verrouillée de ce PDF, VÉRIFIÉE (elle refuse de s'ouvrir sans le mot de passe, s'ouvre
+        /// avec, sur le même nombre de pages) — ou null, et « problem » dit pourquoi. Un fichier seul et le lot
+        /// passent par ici.</summary>
+        private static byte[] LockAndVerify(PdfJob job, string password, out string problem)
+        {
+            problem = null;
+            string why;
+            var locked = PdfLock.Encrypt(job.Bytes, password, out why);
+            if (locked == null) { problem = why; return null; }
+            int error;
+            using (var closed = Pdfium.Open(locked, null, out error))
+                if (closed != null || error != Pdfium.ErrorPassword) { problem = "La copie verrouillée s'ouvre sans mot de passe : elle n'a pas été écrite."; return null; }
+            using (var open = Pdfium.Open(locked, password, out error))
+                if (open == null || open.PageCount != job.Pages) { problem = "La copie verrouillée ne se rouvre pas avec son mot de passe : elle n'a pas été écrite."; return null; }
+            return locked;
         }
 
         // ================================================================ fusionner
@@ -1756,6 +1787,8 @@ namespace Toolbox.Pdf
             _toolOptions = null;
             _toolStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false, Tag = "atelier-tool-status" };
             _page.Children.Add(_toolStatus);
+            _toolResult = new StackPanel { Tag = "atelier-tool-result" };
+            _page.Children.Add(_toolResult);
             RebuildMerge();
         }
 
@@ -1871,9 +1904,9 @@ namespace Toolbox.Pdf
                     foreach (var document in documents) { plan.Insert(document.Path ?? "", document.Sizes(), -1); total += document.PageCount; }
                     return Pdfium.Assemble(plan, documents);
                 });
-                await Task.Run(delegate { File.WriteAllBytes(target, bytes); });
+                await Task.Run(delegate { SafeFile.Write(target, bytes); });
                 _mergeSaved = true;
-                Say(documents.Count + " PDF fusionnés (" + PagesLabel(total) + ") : " + target + " (" + Megabytes(bytes.LongLength) + ").", true, false);
+                Done(documents.Count + " PDF fusionnés (" + PagesLabel(total) + ") : " + target + " (" + Megabytes(bytes.LongLength) + ").", target);
                 return true;
             }
             catch (Exception error)

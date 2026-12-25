@@ -53,6 +53,52 @@ namespace Toolbox.Pdf
         private readonly TextBlock _status, _empty;
         private readonly ToggleButton[] _modes = new ToggleButton[3];
         private readonly Button _add, _remove, _earlier, _later, _save;
+        private readonly StackPanel _after;
+        /// <summary>Le dernier PDF recomposé écrit (essais).</summary>
+        internal string LastWritten;
+        private string _openedOrder;
+
+        // ANNULER UN GESTE (25/12/2026, phase 3) : Ctrl+Z et Ctrl+Y. Un geste (retirer, déplacer, ajouter)
+        // ne change que la LISTE des pages : on en garde une copie avant chacun. Les PDF ajoutés restent
+        // ouverts — annuler un ajout retire ses pages, pas le fichier, et le rétablir les remet.
+        private readonly List<List<PdfPageRef>> _undo = new List<List<PdfPageRef>>(), _redo = new List<List<PdfPageRef>>();
+
+        private List<PdfPageRef> Snapshot()
+        {
+            var copy = new List<PdfPageRef>();
+            foreach (var page in _plan.Pages) copy.Add(page.Clone());
+            return copy;
+        }
+
+        /// <summary>À appeler AVANT un geste qui change les pages.</summary>
+        private void Remember()
+        {
+            _undo.Add(Snapshot());
+            if (_undo.Count > 200) _undo.RemoveAt(0);
+            _redo.Clear();
+        }
+
+        private void Restore(List<List<PdfPageRef>> from, List<List<PdfPageRef>> to, string said)
+        {
+            if (from.Count == 0) return;
+            to.Add(Snapshot());
+            var pages = from[from.Count - 1];
+            from.RemoveAt(from.Count - 1);
+            _plan.Pages.Clear();
+            _plan.Pages.AddRange(pages);
+            _selected.Clear();
+            _anchor = -1;
+            // Revenu à ce qui est sur le disque (le fichier ouvert, ou le dernier enregistrement) : plus rien à perdre.
+            _changed = OrderForProbe() != (_savedOrder ?? _openedOrder);
+            _after.Children.Clear();
+            Rebuild();
+            UpdateStatus(said);
+        }
+
+        internal bool CanUndo { get { return _undo.Count > 0; } }
+        internal bool CanRedo { get { return _redo.Count > 0; } }
+        internal void Undo() { Restore(_undo, _redo, "Geste annulé."); }
+        internal void Redo() { Restore(_redo, _undo, "Geste rétabli."); }
 
         /// <summary>Posé par l'Atelier : PDFium est là, ou l'auteur accepte de l'installer.</summary>
         public Func<Task<bool>> PdfiumNeeded;
@@ -126,11 +172,15 @@ namespace Toolbox.Pdf
             SetDock(_status, Dock.Top);
             Children.Add(_status);
 
+            _after = new StackPanel { Tag = "chop-after" };
+            SetDock(_after, Dock.Top);
+            Children.Add(_after);
+
             _host = new StackPanel { Tag = "chop-pages" };
             _scroll = new ScrollViewer { Content = _host, [ScrollViewer.HorizontalScrollBarVisibilityProperty] = ScrollBarVisibility.Disabled, [ScrollViewer.VerticalScrollBarVisibilityProperty] = ScrollBarVisibility.Auto };
             _empty = new TextBlock
             {
-                Text = "Ouvrez un PDF : ses pages paraissent ici. Choisissez-en (clic, Ctrl+clic, MAJ+clic), retirez-les, déplacez-les — par les boutons ou en les glissant —, ajoutez les pages d'un autre PDF, puis enregistrez le résultat sous un nouveau nom.",
+                Text = "Ouvrez un PDF : ses pages paraissent ici. Choisissez-en (clic, Ctrl+clic, MAJ+clic), retirez-les, déplacez-les — par les boutons ou en les glissant —, ajoutez les pages d'un autre PDF, puis enregistrez le résultat sous un nouveau nom. Ctrl+Z annule un geste, Ctrl+Y le rétablit.",
                 Foreground = Chrome.SoftText, TextWrapping = TextWrapping.Wrap, MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 0), Tag = "chop-empty"
             };
             var body = new Panel();
@@ -150,6 +200,8 @@ namespace Toolbox.Pdf
                     e.Handled = true;
                 }
                 else if (e.Key == Key.Escape && _selected.Count > 0) { _selected.Clear(); PaintSelection(); e.Handled = true; }
+                else if (e.Key == Key.Z && Ui.HasCommand(e.KeyModifiers) && (e.KeyModifiers & Avalonia.Input.KeyModifiers.Shift) == 0) { Undo(); e.Handled = true; }
+                else if ((e.Key == Key.Y && Ui.HasCommand(e.KeyModifiers)) || (e.Key == Key.Z && Ui.HasCommand(e.KeyModifiers) && (e.KeyModifiers & Avalonia.Input.KeyModifiers.Shift) != 0)) { Redo(); e.Handled = true; }
             };
             Rebuild();
         }
@@ -182,6 +234,10 @@ namespace Toolbox.Pdf
             _queue.Clear();
             _changed = false;
             _savedOrder = null;
+            _openedOrder = null;
+            _undo.Clear();
+            _redo.Clear();
+            _after.Children.Clear();
             _originalCount = 0;
             _anchor = -1;
             Rebuild();
@@ -239,6 +295,7 @@ namespace Toolbox.Pdf
             Reset();
             _documents.Add(document);
             _plan.Insert(path, document.Sizes(), -1);
+            _openedOrder = OrderForProbe();
             _originalCount = document.PageCount;
             Rebuild();
             return true;
@@ -253,6 +310,7 @@ namespace Toolbox.Pdf
             var at = -1;
             foreach (var index in _selected) if (index + 1 > at) at = index + 1;
             _documents.Add(document);
+            Remember();
             var first = _plan.Insert(path, document.Sizes(), at);
             _selected.Clear();
             for (var i = 0; i < document.PageCount; i++) _selected.Add(first + i);
@@ -277,10 +335,14 @@ namespace Toolbox.Pdf
             {
                 SetStatus("Écriture de " + Path.GetFileName(path) + "…");
                 var bytes = await Task.Run(delegate { return Pdfium.Assemble(_plan, _documents); });
-                await Task.Run(delegate { File.WriteAllBytes(path, bytes); });
+                await Task.Run(delegate { SafeFile.Write(path, bytes); });
                 _changed = false;
                 _savedOrder = OrderForProbe();
                 UpdateStatus("Écrit : " + path + " (" + (_plan.Pages.Count == 1 ? "1 page" : _plan.Pages.Count + " pages") + ").");
+                // 25/12 (phase 3) : la barre « après coup » du socle, sous le statut.
+                LastWritten = path;
+                _after.Children.Clear();
+                _after.Children.Add(ToolKit.ResultBar(Host, new[] { path }, PdfaahView.ToolChop));
                 return true;
             }
             catch (Exception error)
@@ -321,6 +383,7 @@ namespace Toolbox.Pdf
                 UpdateStatus("Un PDF garde au moins une page : toutes ne peuvent pas être retirées.");
                 return;
             }
+            Remember();
             _plan.Remove(_selected);
             _selected.Clear();
             _anchor = -1;
@@ -333,10 +396,13 @@ namespace Toolbox.Pdf
             if (_selected.Count == 0) return;
             var before = new List<int>(_selected);
             before.Sort();
+            var kept = Snapshot();
             var moved = _plan.Nudge(_selected, step);
             var same = moved.Count == before.Count;
             for (var i = 0; same && i < moved.Count; i++) if (moved[i] != before[i]) same = false;
             if (same) return;
+            _undo.Add(kept);
+            _redo.Clear();
             _selected.Clear();
             foreach (var index in moved) _selected.Add(index);
             _changed = true;
@@ -348,8 +414,11 @@ namespace Toolbox.Pdf
         {
             if (_selected.Count == 0) return;
             var count = _selected.Count;
+            var held = Snapshot();
             var first = _plan.Move(_selected, before);
             if (first < 0) return;
+            _undo.Add(held);
+            _redo.Clear();
             _selected.Clear();
             for (var i = 0; i < count; i++) _selected.Add(first + i);
             _anchor = first;
@@ -431,6 +500,10 @@ namespace Toolbox.Pdf
         private void Rebuild()
         {
             SyncModes();
+            // 25/12 — Le clavier reste dans Chop-Chop. Un clic sur « Retirer » donne le focus à ce bouton, qui se
+            // grise aussitôt (plus rien n'est choisi) : le focus tombait hors de l'outil, et Ctrl+Z, Suppr ou
+            // Ctrl+A partaient vers la fenêtre — Ctrl+Z annulait alors un geste du PROJET, pas le retrait.
+            Avalonia.Threading.Dispatcher.UIThread.Post(delegate { if (IsEffectivelyVisible && !IsKeyboardFocusWithin) Focus(); }, Avalonia.Threading.DispatcherPriority.Background);
             _cells.Clear();
             _host.Children.Clear();
             _waiting.Clear();

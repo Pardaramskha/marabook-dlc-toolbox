@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -20,7 +21,7 @@ namespace Toolbox.Pdf
     /// place des sélecteurs et de l'historique internes, et le contrat ITool.
     /// Le même PdfaahView, fabriqué avec la clé de la boîte, n'est que le pied
     /// de la boîte : ses composants téléchargeables (PdfPig, PDFium).</summary>
-    public sealed partial class PdfaahView : DockPanel, ITool
+    public sealed partial class PdfaahView : DockPanel, ITool, IToolUndo
     {
         // Les icônes : celles de Marabook 2.0.0, provisoires (voir AVANCEMENT.md).
         public const string IconModeList = "list", IconModeGrid = "grid", IconModeSpreads = "book-open-text-bold";
@@ -126,9 +127,14 @@ namespace Toolbox.Pdf
         public Control View { get { return this; } }
 
         /// <summary>Des fichiers donnés à l'outil : chacun les prend à sa façon.</summary>
-        public async void Open(IReadOnlyList<string> files)
+        public async void Open(IReadOnlyList<string> given)
         {
-            if (files == null || files.Count == 0) return;
+            if (given == null || given.Count == 0) return;
+            // Un dépôt arrive entier (25/12) : ce qui n'est pas un PDF est écarté ici, et dit une fois l'outil chargé.
+            var files = new List<string>();
+            foreach (var file in given) if (string.Equals(Path.GetExtension(file), ".pdf", StringComparison.OrdinalIgnoreCase)) files.Add(file);
+            var aside = given.Count - files.Count;
+            if (files.Count == 0) return;
             try
             {
                 if (_tool == ToolChop)
@@ -140,7 +146,9 @@ namespace Toolbox.Pdf
                 else if (_tool == ToolUnlocker) await RunUnlocker(files[0]);
                 else if (_tool == ToolPdfX) await RunPdfX(files[0]);
                 else if (_tool == ToolPrint) await RunPrintCheck(files[0]);
+                else if (Batchable(_tool) && files.Count > 1) await OpenLot(files);
                 else await LoadJob(files[0]);
+                if (aside > 0) await _host.Message((aside == 1 ? "1 fichier n'est pas un PDF : il a été laissé de côté." : aside + " fichiers ne sont pas des PDF : ils ont été laissés de côté."), "PDFaah", MessageButtons.OK, MessageIcon.Information);
             }
             catch (Exception error)
             {
@@ -149,11 +157,19 @@ namespace Toolbox.Pdf
             }
         }
 
+        // — Annuler et rétablir (25/12) : seuls les gestes de Chop-Chop s'annulent. « Annuler » est un raccourci de
+        // fenêtre de Marabook : c'est lui qui nous le tend (IToolUndo), la touche n'arrive pas jusqu'à l'outil.
+        public bool CanUndo { get { return _tool == ToolChop && _chop.CanUndo; } }
+        public bool CanRedo { get { return _tool == ToolChop && _chop.CanRedo; } }
+        public void Undo() { if (CanUndo) _chop.Undo(); }
+        public void Redo() { if (CanRedo) _chop.Redo(); }
+
         /// <summary>Le nom de l'outil qui tient du travail PAS ENCORE ENREGISTRÉ, ou null.</summary>
         public string PendingWork
         {
             get
             {
+                if (_lotRunning) return "le lot en cours";
                 if (_tool == ToolChop) return _chop.HasUnsavedWork ? "Chop-Chop" : null;
                 if (_tool == ToolUnlocker) return _unlockDocument != null && LastUnlockState == "verrouillé" ? "l'Unlocker" : null;
                 var screen = ScreenOf(_tool);
