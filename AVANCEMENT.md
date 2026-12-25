@@ -22,10 +22,16 @@
 
 ## Ce qui reste
 
-- **Windows et Linux** : rien de ce qui est neuf depuis le 24/12 n'y a été
-  essayé avant la poussée ; voir le résultat du workflow après la poussée.
-  Aucun écran n'y a jamais été essayé. Le workflow manuel `essais-ecran.yml`
-  (Linux, vraie fenêtre) n'a jamais été lancé.
+- **Windows** : les tests console passent sur GitHub (275, 0 échec, 25/12) ;
+  aucun écran n'y a été essayé.
+- **Linux** : tests console 275, 0 échec ; essai à l'écran dans une vraie
+  fenêtre 417 constats, 0 échec (`essais-ecran.yml`, lancé une fois, le 25/12).
+  « PDF vers Word » et le HEIC n'y sont pas joués.
+- **Publié** : release `v1.0.0`, asset `toolbox.mdlc` (408 546 octets, SHA-256
+  `9668da72…8a43`), le paquet fabriqué par le workflow. Ce paquet-là a repassé
+  l'essai complet sur Mac (424 constats). L'installation EN LIGNE depuis le
+  magasin de Marabook n'a pas été jouée ; le téléchargement public de l'asset
+  rend bien le même fichier.
 - **Le niveau « système »** (vrais sélecteurs de fichiers, vrai glisser depuis
   le Finder) : marche à suivre dans `ESSAIS.md`, à jouer par Rémi.
 - **Fichiers réels à demander** : `.docx` de Word, `.docx` de Pandoc, HEIC d'un

@@ -21,79 +21,85 @@ Une ligne par outil et par système. Trois niveaux :
   les données cachées ». Les autres planches n'ont pas été regardées une à une.
 - Machine : macOS 27.2 (arm64). PDFium 160.0.8165, PdfPig 0.1.16, qpdf 12.4,
   Poppler (Homebrew), LibreOffice 24.2, Python 3 avec Pillow 11.3.
-- **Windows et Linux** : seuls les tests console des outils PDF y ont tourné
-  (GitHub, 24/12, 105 tests, 0 échec sur chacun). Rien de ce qui est neuf depuis
-  (socle, textes, images) n'y a été essayé avant la poussée du 25/12 ; aucun
-  écran n'y a jamais été essayé.
+- **Linux** (GitHub, `ubuntu-latest`, 25/12) : tests console **275, 0 échec** ;
+  essai du module **dans une vraie fenêtre** (`xvfb-run`, Openbox, `--visible`,
+  workflow `essais-ecran.yml`, run 51758703909) : **417 constats, 0 échec**.
+  Sept constats de moins que sur Mac : « PDF vers Word » n'y est pas joué
+  (PdfPig n'est pas donné), ni la mesure du PDF de 500 pages. Le HEIC ne s'y
+  décode pas : l'essai vérifie qu'il est refusé avec le conseil de Marabook.
+  Une capture regardée (« Effacer les données cachées ») ; les 44 autres ne
+  l'ont pas été.
+- **Windows** (GitHub, `windows-latest`, 25/12) : tests console **275, 0 échec**.
+  Aucun écran n'y a été essayé.
 
 | Outil | Système | Opération | Écran | Système | Contrôlé avec | Date | Résultat |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Chop-Chop | macOS 27 (arm64) | OK (assemblage, plan) | OK, sans écran et fenêtre visible | Pas essayé | pdfinfo, qpdf, pdftotext | 25/12/2026 | OK |
-| Chop-Chop | Windows | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Chop-Chop | Linux | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Chop-Chop | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Chop-Chop | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | pdfinfo, qpdf, pdftotext | 25/12/2026 | OK |
 | Scinder | macOS 27 (arm64) | OK (plages de pages) | OK, sans écran et fenêtre visible | Pas essayé | pdfinfo, qpdf, pdftotext | 25/12/2026 | OK |
-| Scinder | Windows | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Scinder | Linux | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Scinder | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Scinder | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | pdfinfo, qpdf, pdftotext | 25/12/2026 | OK |
 | Fusionner | macOS 27 (arm64) | OK (assemblage) | OK, sans écran et fenêtre visible | Pas essayé | pdfinfo, qpdf, pdftotext | 25/12/2026 | OK |
-| Fusionner | Windows | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Fusionner | Linux | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Fusionner | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Fusionner | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | pdfinfo, qpdf, pdftotext | 25/12/2026 | OK |
 | Pages blanches | macOS 27 (arm64) | Pas de test console (PDFium) | OK, sans écran et fenêtre visible | Pas essayé | pdfinfo, qpdf, pdftotext | 25/12/2026 | OK |
-| Pages blanches | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Pages blanches | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Pages blanches | Windows | Pas essayé (pas de test console (PDFium)) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Pages blanches | Linux | Pas essayé (pas de test console (PDFium)) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | pdfinfo, qpdf, pdftotext | 25/12/2026 | OK |
 | Pivoter | macOS 27 (arm64) | OK (plages de pages) | OK, sans écran et fenêtre visible | Pas essayé | pdfinfo, qpdf | 25/12/2026 | OK |
-| Pivoter | Windows | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Pivoter | Linux | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Pivoter | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Pivoter | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | pdfinfo, qpdf | 25/12/2026 | OK |
 | Filigrane | macOS 27 (arm64) | Pas de test console (PDFium) | OK, sans écran et fenêtre visible | Pas essayé | pdfinfo, qpdf, pdftotext | 25/12/2026 | OK |
-| Filigrane | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Filigrane | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Filigrane | Windows | Pas essayé (pas de test console (PDFium)) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Filigrane | Linux | Pas essayé (pas de test console (PDFium)) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | pdfinfo, qpdf, pdftotext | 25/12/2026 | OK |
 | Signer | macOS 27 (arm64) | Pas de test console (PDFium) | OK, sans écran et fenêtre visible | Pas essayé | pdfinfo, qpdf, pdfimages | 25/12/2026 | OK |
-| Signer | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Signer | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Signer | Windows | Pas essayé (pas de test console (PDFium)) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Signer | Linux | Pas essayé (pas de test console (PDFium)) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | pdfinfo, qpdf, pdfimages | 25/12/2026 | OK |
 | Compresser | macOS 27 (arm64) | OK (compacteur) | OK, sans écran et fenêtre visible | Pas essayé | pdfinfo, qpdf, pdfimages, pdftotext | 25/12/2026 | OK |
-| Compresser | Windows | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Compresser | Linux | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Compresser | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Compresser | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | pdfinfo, qpdf, pdfimages, pdftotext | 25/12/2026 | OK |
 | Convertir (JPEG) | macOS 27 (arm64) | Pas de test console (PDFium) | OK, sans écran et fenêtre visible | Pas essayé | file | 25/12/2026 | OK |
-| Convertir (JPEG) | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Convertir (JPEG) | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Convertir (JPEG) | Windows | Pas essayé (pas de test console (PDFium)) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Convertir (JPEG) | Linux | Pas essayé (pas de test console (PDFium)) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | file | 25/12/2026 | OK |
 | Convertir (Word) | macOS 27 (arm64) | Dans Marabook (`PdfImport`) | OK, sans écran et fenêtre visible | Pas essayé | LibreOffice 24.2 | 25/12/2026 | OK |
-| Convertir (Word) | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Convertir (Word) | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Convertir (Word) | Windows | Pas essayé (dans Marabook (`PdfImport`)) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Convertir (Word) | Linux | Pas essayé (dans Marabook (`PdfImport`)) | Pas essayé (PdfPig n'est pas donné) | Pas essayé | | 25/12/2026 | Pas essayé |
 | Verrouiller | macOS 27 (arm64) | OK (chiffrement) | OK, sans écran et fenêtre visible | Pas essayé | pdfinfo, qpdf | 25/12/2026 | OK |
-| Verrouiller | Windows | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Verrouiller | Linux | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Verrouiller | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Verrouiller | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | pdfinfo, qpdf | 25/12/2026 | OK |
 | Unlocker | macOS 27 (arm64) | Pas de test console (PDFium) | OK, sans écran et fenêtre visible | Pas essayé | pdfinfo, qpdf | 25/12/2026 | OK |
-| Unlocker | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Unlocker | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Unlocker | Windows | Pas essayé (pas de test console (PDFium)) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Unlocker | Linux | Pas essayé (pas de test console (PDFium)) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | pdfinfo, qpdf | 25/12/2026 | OK |
 | Contrôle d'impression | macOS 27 (arm64) | OK | OK, sans écran et fenêtre visible | Pas essayé | rien à relire : l'outil n'écrit pas de fichier | 25/12/2026 | OK |
-| Contrôle d'impression | Windows | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Contrôle d'impression | Linux | OK sur GitHub le 24/12 (les 105 tests d'alors) | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Contrôle d'impression | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Contrôle d'impression | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | rien à relire : l'outil n'écrit pas de fichier | 25/12/2026 | OK |
 | Contrôle PDF/X | macOS 27 (arm64) | Dans Marabook (`PdfXInspector`) | OK, sans écran et fenêtre visible | Pas essayé | rien à relire ; aucun vrai PDF/X-1a donné | 25/12/2026 | OK |
-| Contrôle PDF/X | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Contrôle PDF/X | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Contrôle PDF/X | Windows | Pas essayé (dans Marabook (`PdfXInspector`)) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Contrôle PDF/X | Linux | Pas essayé (dans Marabook (`PdfXInspector`)) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | rien à relire ; aucun vrai PDF/X-1a donné | 25/12/2026 | OK |
 | Convertir un texte | macOS 27 (arm64) | OK (chaque couple entrée × sortie, table des pertes) | OK, sans écran et fenêtre visible | Pas essayé | LibreOffice 24.2 (relit .docx, .odt, .html) | 25/12/2026 | OK |
-| Convertir un texte | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Convertir un texte | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Convertir un texte | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Convertir un texte | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | LibreOffice (relit .docx, .odt, .html) | 25/12/2026 | OK |
 | Fusionner des textes | macOS 27 (arm64) | OK | OK, sans écran et fenêtre visible | Pas essayé | LibreOffice 24.2 | 25/12/2026 | OK |
-| Fusionner des textes | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Fusionner des textes | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Fusionner des textes | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Fusionner des textes | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | LibreOffice | 25/12/2026 | OK |
 | Découper un manuscrit | macOS 27 (arm64) | OK | OK, sans écran et fenêtre visible | Pas essayé | LibreOffice 24.2 | 25/12/2026 | OK |
-| Découper un manuscrit | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Découper un manuscrit | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Découper un manuscrit | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Découper un manuscrit | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | LibreOffice | 25/12/2026 | OK |
 | Nettoyer la typographie | macOS 27 (arm64) | OK | OK, sans écran et fenêtre visible | Pas essayé | LibreOffice 24.2, comparaison de texte | 25/12/2026 | OK |
-| Nettoyer la typographie | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Nettoyer la typographie | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Nettoyer la typographie | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Nettoyer la typographie | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | LibreOffice, comparaison de texte | 25/12/2026 | OK |
 | Convertir une image | macOS 27 (arm64) | OK pour ce qui est sans interface ; le décodage est dans le module | OK, sans écran et fenêtre visible | Pas essayé | Pillow 11.3 (format, taille, coins, profil) | 25/12/2026 | OK |
-| Convertir une image | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Convertir une image | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Convertir une image | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Convertir une image | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | Pillow (format, taille, coins, profil) | 25/12/2026 | OK |
 | Redimensionner | macOS 27 (arm64) | OK (calcul des tailles) | OK, sans écran et fenêtre visible | Pas essayé | Pillow 11.3 | 25/12/2026 | OK |
-| Redimensionner | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Redimensionner | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Redimensionner | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Redimensionner | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | Pillow | 25/12/2026 | OK |
 | Effacer les données cachées | macOS 27 (arm64) | OK (JPEG, PNG, WebP, octet pour octet) | OK, sans écran et fenêtre visible | Pas essayé | Pillow 11.3 (EXIF, GPS, texte, empreinte des pixels) | 25/12/2026 | OK |
-| Effacer les données cachées | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Effacer les données cachées | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Effacer les données cachées | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Effacer les données cachées | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | Pillow (EXIF, GPS, texte, empreinte des pixels) | 25/12/2026 | OK |
 | Images vers PDF | macOS 27 (arm64) | OK (écrivain PDF) | OK, sans écran et fenêtre visible | Pas essayé | qpdf, pdfinfo, pdfimages | 25/12/2026 | OK |
-| Images vers PDF | Windows | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
-| Images vers PDF | Linux | Pas essayé | Pas essayé | Pas essayé | | | Pas essayé à l'écran |
+| Images vers PDF | Windows | OK sur GitHub (25/12) | Pas essayé | Pas essayé | | 25/12/2026 | Pas essayé à l'écran |
+| Images vers PDF | Linux | OK sur GitHub (25/12) | OK, fenêtre visible (xvfb, Openbox) | Pas essayé | qpdf, pdfinfo, pdfimages | 25/12/2026 | OK |
 
 ## Ce que les parcours à l'écran prouvent
 
@@ -152,7 +158,9 @@ crochet. Marche à suivre, le DLC installé dans Marabook :
    l'outil. Presser `F1` sur l'outil : son aide s'ouvre.
 
 Sous Linux, le workflow manuel `essais-ecran.yml` joue les essais à l'écran dans
-une vraie fenêtre (`xvfb-run`, Openbox, `--visible`). Il n'a jamais été lancé.
+une vraie fenêtre (`xvfb-run`, Openbox, `--visible`) : la fenêtre est réelle,
+mais les clics et la frappe restent ceux de l'essai, pas ceux de `xdotool`, et
+les sélecteurs de fichiers sont toujours remplacés par le crochet.
 
 ## Fichiers d'essai qui manquent
 
