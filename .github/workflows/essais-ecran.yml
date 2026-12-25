@@ -1,0 +1,66 @@
+# Les essais À L'ÉCRAN du DLC « Toolbox », sous Linux (25/12/2026).
+#
+# À LA MAIN SEULEMENT (Actions > Essais à l'écran > Run workflow) : jamais à
+# la poussée, pour qu'un essai capricieux ne rougisse pas chaque commit.
+#
+# Joue essais/jouer.sh dans une vraie fenêtre (xvfb-run, un gestionnaire de
+# fenêtres, --visible) : le paquet installé par le vrai installateur de
+# Marabook, les parcours par les gestes, chaque fichier produit relu par
+# qpdf, Poppler, LibreOffice ou Pillow. Les captures et le détail sont
+# déposés en artefact du run, que l'essai passe ou non.
+#
+# « PDF vers Word » n'y est pas joué (PdfPig n'est pas donné), ni le HEIC
+# (pas de décodeur système sur le runner).
+
+name: Essais à l'écran
+
+on:
+  workflow_dispatch:
+    inputs:
+      quoi:
+        description: 'parcours, reprises, boites, skins ou tout'
+        default: 'tout'
+
+permissions:
+  contents: read
+
+jobs:
+  ecran:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: marabook-dlc-toolbox
+      - name: Marabook (le module se compile contre lui)
+        uses: actions/checkout@v4
+        with:
+          repository: Pardaramskha/marabook
+          ref: ${{ vars.MARABOOK_REF || 'feat/2.0.0' }}
+          path: marabook
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Les programmes de contrôle et l'écran
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb openbox qpdf poppler-utils libreoffice-writer python3-pil fonts-dejavu
+      - name: Bâtir Marabook
+        run: dotnet build marabook/dotnet/Marabook.App/Marabook.App.csproj -c Release --nologo -v q
+      - name: PDFium (l'archive que l'outil téléchargerait)
+        run: curl -fsSL -o pdfium.nupkg https://api.nuget.org/v3-flatcontainer/bblanchon.pdfium.linux/160.0.8165/bblanchon.pdfium.linux.160.0.8165.nupkg
+      - name: Les essais, fenêtre visible
+        working-directory: marabook-dlc-toolbox
+        env:
+          MARABOOK_PDFIUM_NUPKG: ${{ github.workspace }}/pdfium.nupkg
+          QUOI: ${{ inputs.quoi }}
+        run: |
+          xvfb-run -a -s "-screen 0 1600x1000x24" sh -c 'openbox & sleep 2; essais/jouer.sh "$RUNNER_TEMP/essai" "$QUOI" --visible'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essais-ecran
+          path: |
+            ${{ runner.temp }}/essai/essai.txt
+            ${{ runner.temp }}/essai/captures
+          if-no-files-found: warn

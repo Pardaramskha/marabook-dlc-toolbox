@@ -1,17 +1,20 @@
 # Les essais et la fabrique du DLC « Toolbox » (24/12/2026).
 #
 # À chaque poussée, et à la main (Actions > Essais > Run workflow) :
-#   1. sur Windows, Ubuntu et macOS : bâtit Marabook (le module se compile
-#      CONTRE lui), joue les tests des opérations (Toolbox.Core) ;
+#   1. sur Windows et Ubuntu : bâtit Marabook (le module se compile CONTRE
+#      lui), joue les tests des opérations (Toolbox.Core) ;
 #   2. sur Ubuntu : fabrique toolbox.mdlc et le dépose en artefact du run.
 #
 # RIEN N'EST PUBLIÉ ICI : la release (l'asset au nom STABLE toolbox.mdlc, que
 # le magasin de DLC de Marabook cherche dans releases/latest) se fait à la
 # main, à partir de l'artefact.
 #
-# Les essais à l'écran (essais/jouer.sh) ne sont pas encore joués ici : ils
-# demandent PDFium, qpdf et Poppler sur le runner, et une vraie fenêtre
-# (xvfb-run). Ils se jouent pour l'instant sur la machine d'essai.
+# macOS n'est plus dans la matrice (25/12/2026) : deux fois de suite, son job
+# n'a reçu aucun runner et s'est annulé au bout d'un quart d'heure, sans jouer
+# une étape — un échec rouge qui ne disait rien du code. Le Mac est la machine
+# de travail : outils/verifier.sh y rejoue ces mêmes étapes avant de pousser.
+#
+# Les essais à l'écran se jouent à la demande, dans essais-ecran.yml.
 
 name: Essais
 
@@ -28,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
