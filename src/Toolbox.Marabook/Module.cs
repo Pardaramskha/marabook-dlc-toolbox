@@ -13,7 +13,7 @@ namespace Toolbox
     /// (IToolProvider, contrat n° 2 de Marabook), le pied de la boîte PDFaah
     /// (IToolBoxExtras), ses moteurs téléchargés pour Préférences › Dépendances
     /// (IDependencyProvider), et ses propres essais (IModuleTrial).</summary>
-    public sealed partial class Module : IMarabookModule, IToolProvider, IToolBoxExtras, IDependencyProvider, IModuleTrial
+    public sealed partial class Module : IMarabookModule, IToolProvider, IToolBoxExtras, IDependencyProvider, IModuleTrial, IModuleHelp
     {
         public const string ModuleId = "toolbox";
 
@@ -39,6 +39,16 @@ namespace Toolbox
                     {
                         Key = PdfaahView.BoxPdfaah, Title = "PDFaah", Subtitle = "Les outils PDF", Icon = PdfaahView.IconPdfaah,
                         Text = "Recomposer un PDF, le retoucher, le convertir, le protéger, le contrôler avant de l'envoyer. Chaque outil travaille sur le fichier que vous choisissez, et en écrit un autre : l'original ne bouge pas."
+                    },
+                    new ToolBoxInfo
+                    {
+                        Key = Toolbox.Lettres.LettresBox.Box, Title = "Lettres et le néant", Subtitle = "Convertir et ranger des textes", Icon = Toolbox.Lettres.LettresBox.IconBox,
+                        Text = "Changer le format d'un texte, en fusionner plusieurs, découper un manuscrit en chapitres, nettoyer sa typographie. Chaque outil lit les fichiers que vous lui donnez, et en écrit d'autres : les originaux ne bougent pas."
+                    },
+                    new ToolBoxInfo
+                    {
+                        Key = Toolbox.Images.ImagesBox.Box, Title = "Imagie-noire", Subtitle = "Convertir et préparer des images", Icon = Toolbox.Images.ImagesBox.IconBox,
+                        Text = "Changer le format d'images, les redimensionner, effacer ce qu'elles disent de vous, les réunir dans un PDF. Tout se fait par lots, et chaque outil écrit de nouveaux fichiers : les originaux ne bougent pas."
                     }
                 };
             }
@@ -57,14 +67,20 @@ namespace Toolbox
                         Accepts = new[] { ".pdf" },
                         Produces = screen.Key == PdfaahView.ToolPrint || screen.Key == PdfaahView.ToolPdfX ? new string[0]
                             : screen.Key == PdfaahView.ToolConvert ? new[] { ".jpg", ".docx" } : new[] { ".pdf" },
-                        Many = screen.Many
+                        Many = screen.Many || PdfaahView.Batchable(screen.Key) || screen.Key == PdfaahView.ToolChop
                     });
+                list.AddRange(Toolbox.Lettres.LettresBox.Tools);
+                list.AddRange(Toolbox.Images.ImagesBox.Tools);
                 return list;
             }
         }
 
         public ITool Create(string toolKey, IToolHost host)
         {
+            var text = Toolbox.Lettres.LettresBox.Create(toolKey, host);
+            if (text != null) return text;
+            var image = Toolbox.Images.ImagesBox.Create(toolKey, host);
+            if (image != null) return image;
             if (PdfaahView.ScreenOf(toolKey) == null) throw new ArgumentException("Outil inconnu de la Toolbox : " + toolKey);
             return new PdfaahView(toolKey, host);
         }

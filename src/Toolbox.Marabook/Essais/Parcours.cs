@@ -35,11 +35,11 @@ namespace Toolbox.Pdf.Essais
     /// (sélecteur de fichiers réel, glisser depuis le Finder) — voir ESSAIS.md.</summary>
     internal static class Parcours
     {
-        private static ITrialContext _c;
+        internal static ITrialContext _c;
         private static string _work, _out, _eight, _photo, _restricted, _secret, _signature;
-        private static readonly Dictionary<string, IReadOnlyList<string>> Answers = new Dictionary<string, IReadOnlyList<string>>();
-        private static readonly List<string> Asked = new List<string>();
-        private static readonly KeyModifiers Command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+        internal static readonly Dictionary<string, IReadOnlyList<string>> Answers = new Dictionary<string, IReadOnlyList<string>>();
+        internal static readonly List<string> Asked = new List<string>();
+        internal static readonly KeyModifiers Command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
         private static void Check(bool condition, string label) { _c.Check(condition, label); }
         private static Task Settle() { return _c.Settle(); }
@@ -47,18 +47,18 @@ namespace Toolbox.Pdf.Essais
 
         // ================================================================ les gestes
 
-        private static T One<T>(string tag) where T : Control
+        internal static T One<T>(string tag) where T : Control
         {
             return _c.AtelierPage.GetVisualDescendants().OfType<T>().FirstOrDefault(delegate(T c) { return tag.Equals(c.Tag) && c.IsEffectivelyVisible; });
         }
 
-        private static async Task<bool> ClickTag<T>(string tag) where T : Control
+        internal static async Task<bool> ClickTag<T>(string tag) where T : Control
         {
             var control = One<T>(tag);
             return control != null && await _c.Click(control);
         }
 
-        private static async Task<bool> Wait(Func<bool> until, int tenths = 150)
+        internal static async Task<bool> Wait(Func<bool> until, int tenths = 150)
         {
             for (var i = 0; i < tenths && !until(); i++) await Task.Delay(100);
             await Settle();
@@ -66,7 +66,7 @@ namespace Toolbox.Pdf.Essais
         }
 
         /// <summary>Règle une liste AU CLAVIER : le focus, puis les flèches.</summary>
-        private static async Task<bool> Combo(string tag, int index)
+        internal static async Task<bool> Combo(string tag, int index)
         {
             var box = One<ComboBox>(tag);
             if (box == null) return false;
@@ -78,7 +78,7 @@ namespace Toolbox.Pdf.Essais
         }
 
         /// <summary>Remplit un champ : un clic dedans, tout sélectionner, taper.</summary>
-        private static async Task<bool> Fill(string tag, string text)
+        internal static async Task<bool> Fill(string tag, string text)
         {
             var box = One<TextBox>(tag);
             if (box == null || !await _c.Click(box)) return false;
@@ -92,7 +92,7 @@ namespace Toolbox.Pdf.Essais
         }
 
         /// <summary>Tab jusqu'à ce contrôle. Le nombre de pas, ou -1 s'il n'est pas atteint.</summary>
-        private static async Task<int> TabTo(Control target)
+        internal static async Task<int> TabTo(Control target)
         {
             if (target == null) return -1;
             var seen = new List<string>();
@@ -123,10 +123,10 @@ namespace Toolbox.Pdf.Essais
             return true;
         }
 
-        private static void Answer(string title, params string[] paths) { Answers[title] = paths; }
+        internal static void Answer(string title, params string[] paths) { Answers[title] = paths; }
 
         /// <summary>Une fenêtre ouverte par-dessus la principale (un dialogue), ou null.</summary>
-        private static Window Other()
+        internal static Window Other()
         {
             var desktop = Avalonia.Application.Current == null ? null : Avalonia.Application.Current.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime;
             if (desktop == null) return null;
@@ -136,7 +136,7 @@ namespace Toolbox.Pdf.Essais
 
         // ================================================================ les programmes de contrôle
 
-        private static string Program(string name)
+        internal static string Program(string name)
         {
             var folders = new List<string>();
             var given = Environment.GetEnvironmentVariable("TOOLBOX_ESSAIS_BIN");
@@ -152,7 +152,7 @@ namespace Toolbox.Pdf.Essais
             return null;
         }
 
-        private static string Run(string name, out int code, params string[] arguments)
+        internal static string Run(string name, out int code, params string[] arguments)
         {
             code = -1;
             var program = Program(name);
@@ -188,7 +188,7 @@ namespace Toolbox.Pdf.Essais
             return fields;
         }
 
-        private static int Pages(string pdf, string password = null)
+        internal static int Pages(string pdf, string password = null)
         {
             var info = Info(pdf, password);
             int pages;
@@ -196,7 +196,7 @@ namespace Toolbox.Pdf.Essais
         }
 
         /// <summary>qpdf --check : la structure du fichier est saine.</summary>
-        private static bool Sound(string pdf, string password = null)
+        internal static bool Sound(string pdf, string password = null)
         {
             int code;
             var output = password == null ? Run("qpdf", out code, "--check", pdf) : Run("qpdf", out code, "--password=" + password, "--check", pdf);
@@ -204,12 +204,12 @@ namespace Toolbox.Pdf.Essais
             return output != null && (code == 0 || code == 3) && output.Contains("No syntax or stream encoding errors");
         }
 
-        private static int Words(string text)
+        internal static int Words(string text)
         {
             return text.Split(new[] { ' ', '\n', '\r', '\t', '\u00A0', '\u202F', '\f', '\uFEFF' }, StringSplitOptions.RemoveEmptyEntries).Length;
         }
 
-        private static string Text(string pdf, int first = 0, int last = 0)
+        internal static string Text(string pdf, int first = 0, int last = 0)
         {
             int code;
             var arguments = new List<string>();
@@ -219,7 +219,7 @@ namespace Toolbox.Pdf.Essais
             return Run("pdftotext", out code, arguments.ToArray()) ?? "";
         }
 
-        private static string Print(string file)
+        internal static string Print(string file)
         {
             using (var sha = SHA256.Create())
             using (var stream = File.OpenRead(file))
@@ -278,7 +278,7 @@ namespace Toolbox.Pdf.Essais
         }
 
         /// <summary>Chaque bouton visible de l'outil a un nom pour les lecteurs d'écran.</summary>
-        private static void Names(string title)
+        internal static void Names(string title)
         {
             var nameless = new List<string>();
             var count = 0;

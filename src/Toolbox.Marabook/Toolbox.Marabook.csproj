@@ -20,6 +20,12 @@
     <ProjectReference Include="..\Toolbox.Core\Toolbox.Core.csproj" />
   </ItemGroup>
 
+  <!-- L'aide des outils (IModuleHelp) : ses sujets et une image par boîte, dans la DLL elle-même. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Aide\aide.md" LogicalName="Toolbox.Aide.aide.md" />
+    <EmbeddedResource Include="Aide\*.jpg" LogicalName="Toolbox.Aide.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <Reference Include="Marabook">
       <HintPath>$(MarabookDll)</HintPath>

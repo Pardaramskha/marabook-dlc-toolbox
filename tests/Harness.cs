@@ -84,6 +84,28 @@ namespace Toolbox.Tests
         }
     }
 
+    /// <summary>Les fichiers d'essai (tests/fichiers) : le dossier que dit TOOLBOX_FICHIERS, sinon celui du dépôt,
+    /// retrouvé en remontant depuis le programme de test.</summary>
+    public static class TestFiles
+    {
+        public static string Folder
+        {
+            get
+            {
+                var named = Environment.GetEnvironmentVariable("TOOLBOX_FICHIERS");
+                if (!string.IsNullOrEmpty(named)) return named;
+                var at = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+                while (at != null)
+                {
+                    var here = System.IO.Path.Combine(at.FullName, "tests", "fichiers");
+                    if (System.IO.Directory.Exists(here)) return here;
+                    at = at.Parent;
+                }
+                throw new InvalidOperationException("Le dossier tests/fichiers est introuvable : lancez les tests depuis le dépôt, ou nommez-le dans TOOLBOX_FICHIERS.");
+            }
+        }
+    }
+
     public static class TestMain
     {
         public static int Main(string[] args)
@@ -95,6 +117,9 @@ namespace Toolbox.Tests
             {
                 Toolbox.Pdf.Tests.PdfPackageTests.Run,   // T1 — le paquet PDFium, le contrôle d'impression, la recomposition (ex-C90 de Marabook)
                 Toolbox.Pdf.Tests.PdfOperationTests.Run, // T2 — listes de pages, compacteur, verrou par mot de passe (ex-C91 de Marabook, côté PDF)
+                Toolbox.Tests.SocleTests.Run,            // T3 — le socle : écriture sûre, lots (25/12)
+                Toolbox.Tests.LettresTests.Run,          // T4 — Lettres et le néant : chaque couple entrée–sortie, et ce qui se perd (25/12)
+                Toolbox.Tests.ImagesTests.Run,           // T5 — Imagie-noire : données cachées, tailles, images vers PDF (25/12)
             };
             foreach (var suite in suites)
             {
