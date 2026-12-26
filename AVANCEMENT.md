@@ -13,6 +13,9 @@
   faites le 25/12/2026.
 - `feat/toolbox` a été fusionnée dans `feat/2.0.0` de Marabook (25/12) : tout le
   travail côté Marabook se fait désormais sur `feat/2.0.0`.
+- Marabook 2.0.0 est sortie le 26/12 : le contrat n° 2 est sur `main`. Les
+  workflows et `outils/verifier.sh` prennent désormais `main` de Marabook
+  (variable de dépôt `MARABOOK_REF` passée à `main`).
 - Rémi a autorisé (message du 24/12) : pousser `marabook` sur la branche de la
   2.0.0, pousser ce dépôt sur `main`, publier la release du DLC.
 - Règle de Rémi (25/12) : dans Marabook, **sondes ciblées seulement**

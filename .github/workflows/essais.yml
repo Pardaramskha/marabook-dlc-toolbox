@@ -43,8 +43,8 @@ jobs:
           repository: Pardaramskha/marabook
           # La branche de Marabook qui porte le contrat n° 2 des modules : la
           # variable de dépôt MARABOOK_REF (Settings > Variables), sinon la
-          # branche de la 2.0.0. À ramener à main quand la 2.0.0 sera sortie.
-          ref: ${{ vars.MARABOOK_REF || 'feat/2.0.0' }}
+          # branche main, qui le porte depuis la sortie de la 2.0.0 (26/12).
+          ref: ${{ vars.MARABOOK_REF || 'main' }}
           path: marabook
       - uses: actions/setup-dotnet@v4
         with:

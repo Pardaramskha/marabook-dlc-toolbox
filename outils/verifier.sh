@@ -7,7 +7,7 @@
 #   - ce dépôt tel qu'il est COMMITÉ (HEAD) — un fichier oublié au commit
 #     manque ici comme il manquera sur GitHub ;
 #   - Marabook à la branche que le workflow prend (MARABOOK_REF, défaut
-#     feat/2.0.0), telle qu'elle est POUSSÉE (origin/…) — un contrat pas
+#     main), telle qu'elle est POUSSÉE (origin/…) — un contrat pas
 #     encore poussé manque ici comme il manquera sur GitHub.
 # Rien ne passe par le réseau : les copies viennent des dépôts voisins.
 #
@@ -15,7 +15,7 @@
 set -e
 racine="$(cd "$(dirname "$0")/.." && pwd)"
 marabook="${MARABOOK:-$racine/../marabook}"
-ref="${MARABOOK_REF:-feat/2.0.0}"
+ref="${MARABOOK_REF:-main}"
 travail="${1:-$(mktemp -d)}"
 rm -rf "$travail/marabook-dlc-toolbox" "$travail/marabook"; mkdir -p "$travail"
 travail="$(cd "$travail" && pwd)"
